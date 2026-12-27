@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowLeft, Brain, BowlFood, Check, ClockCounterClockwise, Plus, Sparkle, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, Brain, BowlFood, Check, ClockCounterClockwise, Sparkle, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
 import {
   Bar,
