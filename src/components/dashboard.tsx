@@ -1,6 +1,6 @@
 "use client";
 
-import { SignOut, WarningCircle } from "@phosphor-icons/react";
+import { BookOpen, SignOut, WarningCircle } from "@phosphor-icons/react";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -79,6 +79,7 @@ export default function Dashboard({ demo }: { demo: boolean }) {
           </div>
           <div className="flex items-center gap-2">
             <Segmented label="Date range" options={RANGES} value={range} onChange={setRange} format={(r) => `${r}D`} />
+            <Link href="/school" className="card flex items-center gap-2 !rounded-full px-4 py-2 text-[13px] font-medium text-secondary transition hover:text-primary"><BookOpen size={16} /> School</Link>
             <SettingsMenu />
             {demo ? (
               <Link
