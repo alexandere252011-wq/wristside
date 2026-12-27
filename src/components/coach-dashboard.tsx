@@ -154,11 +154,11 @@ export default function CoachDashboard() {
         <div className="flex flex-wrap items-center justify-between gap-3"><Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary"><ArrowLeft size={14} /> Back to health dashboard</Link><Link href="/nutrition" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary"><BowlFood size={14} /> Dad Nutrition</Link></div>
         <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase"><span className="text-good">Wristside</span> · LIFE OS COACH</p>
         <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">Your coach</h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-secondary">A real AI conversation connected to the information your dashboard can access. Ask about your routine, school workload, sleep, activity, training, or food journal.</p>
+        <p className="max-w-2xl text-sm leading-relaxed text-secondary">A real AI conversation powered by Cloudflare. Ask about your sleep, activity, training, routines, or food journal.</p>
       </header>
 
       <section className="card overflow-hidden">
-        <div className="flex items-center gap-3 border-b border-line p-5 sm:px-7"><span className="grid size-10 place-items-center rounded-xl bg-good/10 text-good"><Brain size={21} /></span><div><h2 className="font-semibold">LIFE OS assistant</h2><p className="text-xs text-muted">Uses your latest available app data · asks before changing anything</p></div></div>
+        <div className="flex items-center gap-3 border-b border-line p-5 sm:px-7"><span className="grid size-10 place-items-center rounded-xl bg-good/10 text-good"><Brain size={21} /></span><div><h2 className="font-semibold">LIFE OS assistant</h2><p className="text-xs text-muted">Uses your latest available app data · suggestions are not saved automatically</p></div></div>
         <div className="flex min-h-[320px] flex-col gap-3 p-4 sm:p-6">
           {messages.length === 0 && <div className="m-auto max-w-md py-12 text-center"><Brain size={30} className="mx-auto text-muted" /><h3 className="mt-3 font-medium">What should we work on?</h3><p className="mt-2 text-sm text-secondary">Try “Help me plan tomorrow around my classes” or “Can you look at my sleep and activity trends?”</p></div>}
           {messages.map((message, index) => <div key={index} className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "ml-auto bg-ink text-ink-contrast" : "mr-auto bg-surface-2 text-primary"}`}><p className="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-60">{message.role === "user" ? "You" : "Coach"}</p><p className="whitespace-pre-wrap">{message.content}</p></div>)}
@@ -180,7 +180,7 @@ export default function CoachDashboard() {
         <p className="mt-2 text-[11px] text-muted">{foodStatus}. No calorie or macro targets are used.</p>
         {sortedFood.length > 0 && <div className="mt-5 divide-y divide-line">{sortedFood.map((entry) => <div key={entry.id} className="flex items-start gap-3 py-3"><div className="min-w-0 flex-1"><p className="text-xs text-muted">{entry.meal} · {entry.date}</p><p className="mt-1 text-sm">{entry.note}</p></div><button type="button" onClick={() => void deleteFood(entry.id)} aria-label="Delete food journal entry" className="grid size-8 place-items-center rounded-lg text-muted hover:bg-bad/10 hover:text-bad"><Trash size={15} /></button></div>)}</div>}
       </section>
-      <p className="text-xs leading-relaxed text-muted">Your chat history stays in this browser. The coach receives the latest health, Studyo, task and food-journal information when you send a message. It cannot edit Studyo’s original feed; approved personal tasks and food notes are saved to your private Google account storage.</p>
+      <p className="text-xs leading-relaxed text-muted">Your chat history stays in this browser. The coach receives the latest health, Studyo, task and food-journal information when you send a message. It can offer insights and suggestions, but does not change records automatically.</p>
     </main>
   );
 }
