@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
           model: process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash",
           messages: [
             { role: "system", content: instructions },
-            { role: "user", content: "Meal type: " + mealType + "\\nMeal description: " + description + "\\n\\nOnline branded product candidates (Open Food Facts; values are per 100 g):\\n" + JSON.stringify(products) },
+            { role: "user", content: "Meal type: " + mealType + "\nMeal description: " + description + "\n\nOnline branded product candidates (Open Food Facts; values are per 100 g):\n" + JSON.stringify(products) },
           ],
           max_tokens: 1400,
           temperature: 0.2,
@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
     const payload = result?.result ?? result;
     const rawText = payload?.choices?.[0]?.message?.content;
     const outputText = typeof rawText === "string"
-      ? rawText.replace(/^```(?:json)?\\s*/i, "").replace(/\\s*```$/, "").trim()
+      ? rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim()
       : "";
     if (!outputText) return NextResponse.json({ error: "The AI returned an empty nutrition estimate. Try adding more detail." }, { status: 502 });
 
