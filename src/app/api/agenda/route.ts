@@ -87,7 +87,7 @@ export async function GET() {
   let url: URL;
   try {
     url = new URL(feedUrl);
-    if (url.protocol !== "https:") throw new Error("HTTPS required");
+    if (url.protocol !== "https:" || !(url.hostname === "studyo.app" || url.hostname.endsWith(".studyo.app"))) throw new Error("Only secure Studyo calendar URLs are supported");
   } catch {
     return NextResponse.json({ error: "invalid_agenda_url" }, { status: 500 });
   }
