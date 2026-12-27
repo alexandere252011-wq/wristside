@@ -24,10 +24,10 @@ export function redirectUri() {
   return `${appUrl()}/api/auth/callback`;
 }
 
-export function buildAuthUrl(state: string) {
+export function buildAuthUrl(state: string, callbackUri = redirectUri()) {
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!,
-    redirect_uri: redirectUri(),
+    redirect_uri: callbackUri,
     response_type: "code",
     scope: SCOPES.join(" "),
     access_type: "offline",
