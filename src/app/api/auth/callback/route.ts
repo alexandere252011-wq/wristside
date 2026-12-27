@@ -17,14 +17,14 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const tokens = await exchangeCode(code);
+    const callbackUri = session.oauthRedirectUri;\n    if (!callbackUri || new URL(callbackUri).origin !== origin) {\n      return fail("Login session expired. Please try again.");\n    }\n    const tokens = await exchangeCode(code, callbackUri);
     session.accessToken = tokens.access_token;
     session.expiresAt = Date.now() + tokens.expires_in * 1000;
     if (tokens.refresh_token) session.refreshToken = tokens.refresh_token;
-    session.oauthState = undefined;
+    session.oauthState = undefined;\n    session.oauthRedirectUri = undefined;
     await session.save();
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Token exchange failed");
   }
-  return NextResponse.redirect(`${appUrl()}/`);
+  return NextResponse.redirect(`${origin}/`);
 }
