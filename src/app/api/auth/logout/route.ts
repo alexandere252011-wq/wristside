@@ -1,9 +1,8 @@
-import { NextResponse } from "next/server";
-import { appUrl } from "@/lib/google-oauth";
+import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/session";
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   const session = await getSession();
   session.destroy();
-  return NextResponse.redirect(`${appUrl()}/`, { status: 303 });
+  return NextResponse.redirect(new URL("/", request.nextUrl.origin), { status: 303 });
 }
