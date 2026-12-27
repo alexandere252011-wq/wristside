@@ -1,182 +1,185 @@
 "use client";
 
-import { ArrowClockwise, ArrowLeft, Brain, Moon, TrendUp, WarningCircle, Heartbeat } from "@phosphor-icons/react";
+import { ArrowLeft, Brain, PaperPlaneRight, Plus, Check, Utensils, CalendarCheck, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { DashboardData } from "@/lib/types";
 
-type LoadState =
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "ready"; data: DashboardData; updatedAt: string };
+type Message = { role: "user" | "assistant"; content: string };
+type FoodNote = { id: string; date: string; meal: string; note: string; createdAt: number };
+type Proposal =
+  | { type: "school_task"; title: string; dueDate: string }
+  | { type: "food_note"; note: string; date: string; meal: string };
 
-function dayKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-function average(values: (number | null | undefined)[]) {
-  const valid = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value));
-  return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : null;
-}
-function hours(minutes: number) {
-  const value = minutes / 60;
-  return `${value.toFixed(1)} h`;
-}
-function rounded(value: number) {
-  return Math.round(value).toLocaleString();
+const CHAT_KEY = "wristside-coach-chat-v1";
+const today = () => new Date().toISOString().slice(0, 10);
+
+function safeMessages(value: string | null): Message[] {
+  try {
+    const parsed = value ? JSON.parse(value) : [];
+    return Array.isArray(parsed) ? parsed.filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string").slice(-14) : [];
+  } catch { return []; }
 }
 
 export default function CoachDashboard() {
-  const [state, setState] = useState<LoadState>({ status: "loading" });
-  const [refreshing, setRefreshing] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [food, setFood] = useState<FoodNote[]>([]);
+  const [foodNote, setFoodNote] = useState("");
+  const [foodMeal, setFoodMeal] = useState("Meal");
+  const [foodDate, setFoodDate] = useState(today());
+  const [foodStatus, setFoodStatus] = useState("Loading your private food journal…");
 
-  const load = useCallback(async (manual = false) => {
-    if (manual) setRefreshing(true);
-    try {
-      const response = await fetch("/api/dashboard?days=30", { cache: "no-store" });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "Could not load your health data.");
-      setState({ status: "ready", data: body, updatedAt: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) });
-    } catch (error) {
-      setState({ status: "error", message: error instanceof Error ? error.message : "Coach data unavailable" });
-    } finally {
-      setRefreshing(false);
-    }
+  useEffect(() => {
+    setMessages(safeMessages(window.localStorage.getItem(CHAT_KEY)));
+    void fetch("/api/food-journal", { cache: "no-store" })
+      .then(async (r) => { const b = await r.json(); if (!r.ok) throw new Error(b.error || "Could not load food journal"); setFood(Array.isArray(b.entries) ? b.entries : []); setFoodStatus("Synced privately with your Google account"); })
+      .catch(() => setFoodStatus("Food journal is unavailable right now."));
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (messages.length) window.localStorage.setItem(CHAT_KEY, JSON.stringify(messages.slice(-14)));
+  }, [messages]);
 
-  const insights = useMemo(() => {
-    if (state.status !== "ready") return [];
-    const { data } = state;
-    const today = new Date();
-    const cutoff = new Date(today);
-    cutoff.setDate(today.getDate() - 7);
-    const previousCutoff = new Date(today);
-    previousCutoff.setDate(today.getDate() - 14);
-    const recentSleep = data.sleep.filter((night) => new Date(`${night.date}T12:00:00`) >= cutoff);
-    const sleepAvg = average(recentSleep.map((night) => night.minutesAsleep));
-    const recentSteps = data.days.filter((day) => new Date(`${day.date}T12:00:00`) >= cutoff);
-    const priorSteps = data.days.filter((day) => {
-      const date = new Date(`${day.date}T12:00:00`);
-      return date >= previousCutoff && date < cutoff;
+  const context = useCallback(async () => {
+    const [healthResponse, agendaResponse, tasksResponse, foodResponse] = await Promise.all([
+      fetch("/api/dashboard?days=30", { cache: "no-store" }),
+      fetch("/api/agenda", { cache: "no-store" }),
+      fetch("/api/school-tasks", { cache: "no-store" }),
+      fetch("/api/food-journal", { cache: "no-store" }),
+    ]);
+    const [health, agenda, tasks, journal] = await Promise.all([healthResponse.json(), agendaResponse.json(), tasksResponse.json(), foodResponse.json()]);
+    if (!healthResponse.ok) throw new Error(health.error || "Health data is unavailable");
+    const data = health as DashboardData;
+    return JSON.stringify({
+      date: today(),
+      health: {
+        device: data.device,
+        days: data.days.slice(-14).map((d) => ({ date: d.date, steps: d.steps, distanceKm: d.distanceKm, activeZoneMinutes: d.activeZoneMinutes, restingHeartRate: d.restingHeartRate })),
+        sleep: data.sleep.slice(-14).map((s) => ({ date: s.date, minutesAsleep: s.minutesAsleep })),
+        workouts: data.workouts.slice(0, 12).map((w) => ({ name: w.name, start: w.start, durationMinutes: w.durationMinutes })),
+        dataErrors: data.errors.map((e) => e.section),
+      },
+      schoolCalendar: Array.isArray(agenda.events) ? agenda.events.slice(0, 50) : [],
+      schoolTasks: Array.isArray(tasks.tasks) ? tasks.tasks : [],
+      foodJournal: Array.isArray(journal.entries) ? journal.entries.slice(-30) : [],
+      notes: "Wearable data may be incomplete. Nutrition energy and macro totals are deliberately not included.",
     });
-    const recentStepAvg = average(recentSteps.map((day) => day.steps));
-    const priorStepAvg = average(priorSteps.map((day) => day.steps));
-    const recentWorkouts = data.workouts.filter((workout) => new Date(workout.start) >= cutoff);
-    const recentWorkoutMinutes = recentWorkouts.reduce((sum, workout) => sum + workout.durationMinutes, 0);
-    const cards: { icon: "sleep" | "activity" | "recovery"; title: string; detail: string; suggestion: string; tone: string }[] = [];
+  }, []);
 
-    if (sleepAvg !== null) {
-      if (sleepAvg < 8 * 60) {
-        cards.push({
-          icon: "sleep",
-          title: "Sleep may be worth prioritizing",
-          detail: `Your recorded sleep averaged ${hours(sleepAvg)} per night over the last 7 days.`,
-          suggestion: "Teens generally need 8–10 hours. A steady wind-down and sleep schedule may help; use how rested you feel as well as the tracker.",
-          tone: "sleep",
-        });
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text || sending) return;
+    const next = [...messages, { role: "user" as const, content: text }].slice(-14);
+    setMessages(next);
+    setDraft("");
+    setSending(true);
+    setError("");
+    setProposal(null);
+    try {
+      const appContext = await context();
+      const response = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: next, context: appContext }) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Coach could not respond");
+      if (body.answer) setMessages((current) => [...current, { role: "assistant", content: body.answer }].slice(-14));
+      if (body.proposal) setProposal(body.proposal);
+      if (!body.answer && !body.proposal) setMessages((current) => [...current, { role: "assistant", content: "I couldn't form a response that time. Try asking another way." }].slice(-14));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong");
+    } finally { setSending(false); }
+  }
+
+  async function saveProposal() {
+    if (!proposal || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      if (proposal.type === "school_task") {
+        const currentResponse = await fetch("/api/school-tasks", { cache: "no-store" });
+        const currentBody = await currentResponse.json();
+        if (!currentResponse.ok || !Array.isArray(currentBody.tasks)) throw new Error("Could not load your school checklist");
+        const tasks = currentBody.tasks;
+        tasks.unshift({ id: crypto.randomUUID(), title: proposal.title, dueDate: proposal.dueDate, done: false, createdAt: Date.now() });
+        const saved = await fetch("/api/school-tasks", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tasks }) });
+        if (!saved.ok) throw new Error("Could not save the school task");
+        setMessages((current) => [...current, { role: "assistant", content: "Added to your school to-do list." }].slice(-14));
       } else {
-        cards.push({
-          icon: "sleep",
-          title: "Your sleep has been getting recorded",
-          detail: `Your recorded sleep averaged ${hours(sleepAvg)} per night over the last 7 days.`,
-          suggestion: "Keep a consistent routine where possible. Wearable sleep estimates are useful for patterns, not exact measurements.",
-          tone: "sleep",
-        });
+        const currentResponse = await fetch("/api/food-journal", { cache: "no-store" });
+        const currentBody = await currentResponse.json();
+        if (!currentResponse.ok || !Array.isArray(currentBody.entries)) throw new Error("Could not load your food journal");
+        const entry: FoodNote = { id: crypto.randomUUID(), date: proposal.date, meal: proposal.meal, note: proposal.note, createdAt: Date.now() };
+        const entries = [...currentBody.entries, entry].slice(-200);
+        const saved = await fetch("/api/food-journal", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries }) });
+        if (!saved.ok) throw new Error("Could not save the food note");
+        setFood(entries);
+        setMessages((current) => [...current, { role: "assistant", content: "Saved that in your food journal." }].slice(-14));
       }
-    }
+      setProposal(null);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save that change"); }
+    finally { setSaving(false); }
+  }
 
-    if (recentStepAvg !== null) {
-      let detail = `Your recorded daily average was ${rounded(recentStepAvg)} steps over the last 7 days.`;
-      if (priorStepAvg !== null) {
-        const difference = recentStepAvg - priorStepAvg;
-        const percent = priorStepAvg > 0 ? Math.round(Math.abs(difference) / priorStepAvg * 100) : 0;
-        detail += difference > 0
-          ? ` That's about ${percent}% higher than the previous 7 days.`
-          : difference < 0
-            ? ` That's about ${percent}% lower than the previous 7 days.`
-            : " That's about the same as the previous 7 days.";
-      }
-      cards.push({
-        icon: "activity",
-        title: "Movement snapshot",
-        detail,
-        suggestion: "Look at the overall pattern alongside sport, school, and how you feel. Rest days are part of a balanced routine too.",
-        tone: "activity",
-      });
-    }
+  async function addFood(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!foodNote.trim()) return;
+    setSaving(true); setError("");
+    try {
+      const entry: FoodNote = { id: crypto.randomUUID(), date: foodDate, meal: foodMeal, note: foodNote.trim(), createdAt: Date.now() };
+      const entries = [...food, entry].slice(-200);
+      const response = await fetch("/api/food-journal", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries }) });
+      if (!response.ok) throw new Error("Could not save your food note");
+      setFood(entries); setFoodNote(""); setFoodStatus("Synced privately with your Google account");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save food note"); }
+    finally { setSaving(false); }
+  }
 
-    if (data.workouts.length > 0) {
-      cards.push({
-        icon: "recovery",
-        title: "Recent training",
-        detail: `Your tracker recorded ${recentWorkouts.length} workout${recentWorkouts.length === 1 ? "" : "s"} in the last 7 days${recentWorkoutMinutes ? `, totalling ${rounded(recentWorkoutMinutes)} minutes` : ""}.`,
-        suggestion: "Make room for recovery, regular meals, and hydration around activity. The tracker may not capture every sport session.",
-        tone: "recovery",
-      });
-    }
+  async function deleteFood(id: string) {
+    const entries = food.filter((entry) => entry.id !== id);
+    const response = await fetch("/api/food-journal", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries }) });
+    if (response.ok) setFood(entries);
+    else setError("Could not delete that food note");
+  }
 
-    if (!cards.length) {
-      cards.push({
-        icon: "activity",
-        title: "More data will make this useful",
-        detail: "There isn't enough recent sleep, step, or workout data to make a meaningful observation yet.",
-        suggestion: "Keep your tracker connected and check back after it has recorded a few days. Nothing here is a score or a target to chase.",
-        tone: "activity",
-      });
-    }
-    return cards;
-  }, [state]);
+  const sortedFood = useMemo(() => [...food].sort((a, b) => b.createdAt - a.createdAt).slice(0, 12), [food]);
 
   return (
     <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-7 px-4 py-8 sm:px-6 md:py-12">
-      <header className="flex flex-wrap items-end justify-between gap-5">
-        <div className="space-y-3">
-          <Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary"><ArrowLeft size={14} /> Back to health dashboard</Link>
-          <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase"><span className="text-good">Wristside</span> · WELLNESS COACH</p>
-          <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">Your coach</h1>
-          <p className="max-w-xl text-sm text-secondary">Simple observations from the health data your tracker actually records.</p>
-        </div>
-        <button type="button" onClick={() => void load(true)} disabled={refreshing || state.status === "loading"} className="card flex items-center gap-2 !rounded-full px-4 py-2.5 text-sm font-medium text-secondary transition hover:text-primary disabled:opacity-50">
-          <ArrowClockwise size={16} className={refreshing ? "animate-spin" : ""} /> Refresh data
-        </button>
+      <header className="space-y-3">
+        <Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary"><ArrowLeft size={14} /> Back to health dashboard</Link>
+        <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase"><span className="text-good">Wristside</span> · LIFE OS COACH</p>
+        <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">Your coach</h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-secondary">A real AI conversation connected to the information your dashboard can access. Ask about your routine, school workload, sleep, activity, training, or food journal.</p>
       </header>
 
-      <section className="card flex items-start gap-4 p-5 sm:p-7">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-good/10 text-good"><Brain size={24} /></span>
-        <div>
-          <h2 className="font-semibold">A balanced view, not a score</h2>
-          <p className="mt-1 text-sm leading-relaxed text-secondary">These observations use your synced sleep, steps, and workout records. They are general wellness guidance—not medical advice, a diagnosis, or instructions to push harder. Your tracker can miss activities or estimate sleep imperfectly.</p>
+      <section className="card overflow-hidden">
+        <div className="flex items-center gap-3 border-b border-line p-5 sm:px-7"><span className="grid size-10 place-items-center rounded-xl bg-good/10 text-good"><Brain size={21} /></span><div><h2 className="font-semibold">LIFE OS assistant</h2><p className="text-xs text-muted">Uses your latest available app data · asks before changing anything</p></div></div>
+        <div className="flex min-h-[320px] flex-col gap-3 p-4 sm:p-6">
+          {messages.length === 0 && <div className="m-auto max-w-md py-12 text-center"><Brain size={30} className="mx-auto text-muted" /><h3 className="mt-3 font-medium">What should we work on?</h3><p className="mt-2 text-sm text-secondary">Try “Help me plan tomorrow around my classes” or “Can you look at my sleep and activity trends?”</p></div>}
+          {messages.map((message, index) => <div key={index} className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "ml-auto bg-ink text-ink-contrast" : "mr-auto bg-surface-2 text-primary"}`}><p className="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-60">{message.role === "user" ? "You" : "Coach"}</p><p className="whitespace-pre-wrap">{message.content}</p></div>)}
+          {sending && <div className="mr-auto rounded-2xl bg-surface-2 px-4 py-3 text-sm text-secondary">Thinking with your latest app data…</div>}
+          {proposal && <div className="mr-auto w-full max-w-lg rounded-2xl border border-line p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Proposed change · review before saving</p>{proposal.type === "school_task" ? <><p className="mt-2 font-medium">{proposal.title}</p><p className="mt-1 text-xs text-secondary">{proposal.dueDate || "No due date"}</p></> : <><p className="mt-2 font-medium">{proposal.meal} · {proposal.date}</p><p className="mt-1 text-sm text-secondary">{proposal.note}</p></>}<div className="mt-3 flex gap-2"><button onClick={() => void saveProposal()} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-ink-contrast disabled:opacity-50"><Check size={14} /> Confirm and save</button><button onClick={() => setProposal(null)} className="rounded-xl border border-line px-3 py-2 text-xs text-secondary">Cancel</button></div></div>}
+          {error && <p role="alert" className="text-sm text-bad">{error}</p>}
         </div>
+        <form onSubmit={send} className="flex items-end gap-2 border-t border-line p-3 sm:p-4"><textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} maxLength={3000} placeholder="Ask your coach anything…" className="min-h-12 flex-1 resize-y rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm outline-none placeholder:text-muted focus:border-good" /><button type="submit" disabled={!draft.trim() || sending} aria-label="Send message" className="grid size-12 shrink-0 place-items-center rounded-xl bg-ink text-ink-contrast disabled:opacity-40"><PaperPlaneRight size={19} /></button></form>
       </section>
-
-      {state.status === "loading" && <div className="card h-56 animate-pulse" aria-label="Loading coach insights" />}
-      {state.status === "error" && <section role="alert" className="card flex items-start gap-3 p-6"><WarningCircle size={20} className="mt-0.5 text-bad" /><div><h2 className="font-medium">Couldn’t load your health data</h2><p className="mt-1 text-sm text-secondary">{state.message}</p><button type="button" onClick={() => void load(true)} className="mt-3 text-sm font-medium text-good hover:underline">Try again</button></div></section>}
-
-      {state.status === "ready" && (
-        <>
-          <section className="grid gap-4 md:grid-cols-3">
-            {insights.map((insight) => {
-              const Icon = insight.icon === "sleep" ? Moon : insight.icon === "recovery" ? Heartbeat : TrendUp;
-              return (
-                <article key={insight.title} className="card flex flex-col gap-4 p-5 sm:p-6">
-                  <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-secondary"><Icon size={20} /></span>
-                  <div><h2 className="font-semibold">{insight.title}</h2><p className="mt-2 text-sm leading-relaxed text-secondary">{insight.detail}</p></div>
-                  <div className="mt-auto border-t border-line pt-4"><p className="text-[11px] font-semibold uppercase tracking-wide text-muted">A gentle suggestion</p><p className="mt-2 text-sm leading-relaxed">{insight.suggestion}</p></div>
-                </article>
-              );
-            })}
-          </section>
-          <p className="text-right text-[11px] text-muted">Data refreshed at {state.updatedAt} · Based on your last 30 days of available records</p>
-        </>
-      )}
 
       <section className="card p-5 sm:p-7">
-        <h2 className="font-semibold">What this version can do</h2>
-        <p className="mt-2 text-sm leading-relaxed text-secondary">This first version creates transparent, data-based observations inside Wristside. It does not yet have a connected AI chat model, so it won't invent answers or pretend to understand data it cannot access. A true conversational AI coach can be added later with a secure AI service connection.</p>
+        <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-zone/10 text-zone"><Utensils size={20} /></span><div><h2 className="font-semibold">Food journal</h2><p className="text-xs text-muted">Simple meal notes, synced privately across signed-in devices</p></div></div>
+        <form onSubmit={addFood} className="mt-5 grid gap-2 sm:grid-cols-[130px_150px_1fr_auto]">
+          <select value={foodMeal} onChange={(e) => setFoodMeal(e.target.value)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm"><option>Meal</option><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select>
+          <input type="date" value={foodDate} onChange={(e) => setFoodDate(e.target.value)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm" />
+          <input value={foodNote} onChange={(e) => setFoodNote(e.target.value)} maxLength={500} placeholder="What did you eat? Add a simple note…" className="min-w-0 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm outline-none focus:border-zone" />
+          <button type="submit" disabled={!foodNote.trim() || saving} className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-ink-contrast disabled:opacity-40"><Plus size={16} /> Save</button>
+        </form>
+        <p className="mt-2 text-[11px] text-muted">{foodStatus}. No calorie or macro targets are used.</p>
+        {sortedFood.length > 0 && <div className="mt-5 divide-y divide-line">{sortedFood.map((entry) => <div key={entry.id} className="flex items-start gap-3 py-3"><div className="min-w-0 flex-1"><p className="text-xs text-muted">{entry.meal} · {entry.date}</p><p className="mt-1 text-sm">{entry.note}</p></div><button type="button" onClick={() => void deleteFood(entry.id)} aria-label="Delete food journal entry" className="grid size-8 place-items-center rounded-lg text-muted hover:bg-bad/10 hover:text-bad"><Trash size={15} /></button></div>)}</div>}
       </section>
+      <p className="text-xs leading-relaxed text-muted">Your chat history stays in this browser. The coach receives the latest health, Studyo, task and food-journal information when you send a message. It cannot edit Studyo’s original feed; approved personal tasks and food notes are saved to your private Google account storage.</p>
     </main>
   );
 }
