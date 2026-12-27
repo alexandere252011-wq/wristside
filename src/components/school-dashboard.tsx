@@ -6,8 +6,7 @@ import {
   BookOpen,
   CalendarBlank,
   CheckCircle,
-  Clock,
-  Exam,
+  ClipboardText,
   Notebook,
   WarningCircle,
 } from "@phosphor-icons/react";
@@ -88,16 +87,17 @@ export default function SchoolDashboard() {
     () => events.filter((event) => eventDayKey(event.start) === todayKey && kind(event) === "class").sort((a, b) => a.start.localeCompare(b.start)),
     [events, todayKey],
   );
-  const priorities = useMemo(
-    () => events.filter((event) => eventDayKey(event.start) >= todayKey && kind(event) !== "class").sort((a, b) => a.start.localeCompare(b.start)).slice(0, 8),
+  const allPriorities = useMemo(
+    () => events.filter((event) => eventDayKey(event.start) >= todayKey && kind(event) !== "class").sort((a, b) => a.start.localeCompare(b.start)),
     [events, todayKey],
   );
+  const priorities = allPriorities.slice(0, 8);
   const nextEvents = useMemo(
     () => events.filter((event) => eventDayKey(event.start) >= todayKey).slice(0, 10),
     [events, todayKey],
   );
-  const examCount = priorities.filter((event) => kind(event) === "exam").length;
-  const homeworkCount = priorities.filter((event) => kind(event) === "homework").length;
+  const examCount = allPriorities.filter((event) => kind(event) === "exam").length;
+  const homeworkCount = allPriorities.filter((event) => kind(event) === "homework").length;
 
   return (
     <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-8 px-4 py-8 sm:px-6 md:py-12">
@@ -131,7 +131,7 @@ export default function SchoolDashboard() {
               <div><p className="text-2xl font-semibold tabular">{todaysClasses.length}</p><p className="text-xs text-muted">Classes today</p></div>
             </div>
             <div className="card flex items-center gap-4 p-5">
-              <span className="grid size-11 place-items-center rounded-2xl bg-bad/10 text-bad"><Exam size={21} /></span>
+              <span className="grid size-11 place-items-center rounded-2xl bg-bad/10 text-bad"><ClipboardText size={21} /></span>
               <div><p className="text-2xl font-semibold tabular">{examCount}</p><p className="text-xs text-muted">Upcoming exams & tests</p></div>
             </div>
             <div className="card flex items-center gap-4 p-5">
@@ -166,7 +166,7 @@ export default function SchoolDashboard() {
                   {priorities.map((event) => {
                     const exam = kind(event) === "exam";
                     return <article key={event.uid} className="flex gap-3 py-4">
-                      <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl ${exam ? "bg-bad/10 text-bad" : "bg-zone/10 text-zone"}`}>{exam ? <Exam size={17} /> : <Notebook size={17} />}</span>
+                      <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl ${exam ? "bg-bad/10 text-bad" : "bg-zone/10 text-zone"}`}>{exam ? <ClipboardText size={17} /> : <Notebook size={17} />}</span>
                       <div className="min-w-0 flex-1"><p className="text-sm font-medium leading-snug">{event.title}</p><p className="mt-1 text-xs text-muted">{exam ? "Exam / test" : "Homework / assignment"} · {dayLabel(event.start)}</p>{event.description && <p className="mt-1 line-clamp-2 text-xs text-secondary">{event.description}</p>}</div>
                     </article>;
                   })}
