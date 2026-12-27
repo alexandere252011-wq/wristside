@@ -2,7 +2,7 @@
 
 import { Brain, PaperPlaneRight, Check } from "@phosphor-icons/react";
 import AppNavigation from "./app-navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { DashboardData } from "@/lib/types";
 import { loadFood, localDay, saveFood, type Food } from "@/lib/food";
 
@@ -26,6 +26,8 @@ export default function CoachDashboard() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [photo, setPhoto] = useState("");
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const chat = useRef<HTMLDivElement>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -64,9 +66,13 @@ export default function CoachDashboard() {
     });
   }, []);
 
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = draft.trim() || (photo ? "Log the food in this photo." : "");
+  useEffect(() => {
+    chat.current?.scrollTo({ top: chat.current.scrollHeight, behavior: "smooth" });
+  }, [messages, sending]);
+
+  async function send(event?: FormEvent<HTMLFormElement>, preset?: string) {
+    event?.preventDefault();
+    const text = preset || draft.trim() || (photo ? "Log the food in this photo." : "");
     if (!text || sending) return;
     const next = [...messages, { role: "user" as const, content: text }].slice(-14);
     setMessages(next);
@@ -74,6 +80,7 @@ export default function CoachDashboard() {
     setSending(true);
     setError("");
     setProposal(null);
+    setSuggestions([]);
     try {
       const appContext = await context();
       const response = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: next, context: appContext, image: photo }) });
@@ -81,6 +88,7 @@ export default function CoachDashboard() {
       if (!response.ok) throw new Error(body.error || "Coach could not respond");
       if (body.answer) setMessages((current) => [...current, { role: "assistant" as const, content: body.answer }].slice(-14));
       setPhoto("");
+      setSuggestions(body.suggestions?.length ? body.suggestions : ["What should I focus on today?", "Help me plan tonight", "How was my sleep this week?"]);
       if (body.proposal) setProposal(body.proposal);
       if (body.foods?.length) {
         const entries: Food[] = await loadFood();
@@ -141,13 +149,18 @@ export default function CoachDashboard() {
 
       <section className="card overflow-hidden">
         <div className="flex items-center gap-3 border-b border-line p-5 sm:px-7"><span className="grid size-10 place-items-center rounded-xl bg-good/10 text-good"><Brain size={21} /></span><div><h2 className="font-semibold">LIFE OS assistant</h2><p className="text-xs text-muted">Uses your latest available app data · asks before changing anything</p></div></div>
-        <div className="flex min-h-[320px] flex-col gap-3 p-4 sm:p-6">
+        <div ref={chat} className="flex h-[55vh] min-h-[280px] overflow-y-auto overscroll-contain flex-col gap-3 p-4 sm:p-6">
           {messages.length === 0 && <div className="m-auto max-w-md py-12 text-center"><Brain size={30} className="mx-auto text-muted" /><h3 className="mt-3 font-medium">What should we work on?</h3><p className="mt-2 text-sm text-secondary">Try “Help me plan tomorrow around my classes” or “Can you look at my sleep and activity trends?”</p></div>}
           {messages.map((message, index) => <div key={index} className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "ml-auto bg-ink text-ink-contrast" : "mr-auto bg-surface-2 text-primary"}`}><p className="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-60">{message.role === "user" ? "You" : "Coach"}</p><p className="whitespace-pre-wrap">{message.content}</p></div>)}
           {sending && <div className="mr-auto rounded-2xl bg-surface-2 px-4 py-3 text-sm text-secondary">Thinking with your latest app data…</div>}
           {proposal && <div className="mr-auto w-full max-w-lg rounded-2xl border border-line p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Proposed change · review before saving</p>{proposal.type === "school_task" ? <><p className="mt-2 font-medium">{proposal.title}</p><p className="mt-1 text-xs text-secondary">{proposal.dueDate || "No due date"}</p></> : <><p className="mt-2 font-medium">{proposal.meal} · {proposal.date}</p><p className="mt-1 text-sm text-secondary">{proposal.note}</p></>}<div className="mt-3 flex gap-2"><button onClick={() => void saveProposal()} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-ink-contrast disabled:opacity-50"><Check size={14} /> Confirm and save</button><button onClick={() => setProposal(null)} className="rounded-xl border border-line px-3 py-2 text-xs text-secondary">Cancel</button></div></div>}
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
         </div>
+        {suggestions.length > 0 && !sending && (
+          <div className="flex flex-col gap-2 px-3 pt-3 sm:flex-row sm:flex-wrap">
+            {suggestions.map((q) => <button key={q} type="button" onClick={() => void send(undefined, q)} className="rounded-full border border-line px-3 py-2 text-left text-xs font-medium text-secondary hover:text-primary">{q}</button>)}
+          </div>
+        )}
         <label className="mx-3 mt-3 flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-line p-3 text-sm text-secondary">
           {photo ? <img src={photo} alt="Your food" className="size-14 rounded-lg object-cover" /> : null}
           {photo ? "Photo ready. Add the brand or portion, then send." : "📷 Scan food: take or choose a photo"}
