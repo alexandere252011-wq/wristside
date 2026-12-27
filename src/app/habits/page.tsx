@@ -22,9 +22,8 @@ export default function HabitsPage() {
   const today = dayKey(new Date());
   const week = useMemo(() => Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return dayKey(d);}),[]);
   const load = useCallback(async () => {
-    try { const r=await fetch("/api/habits",{cache:"no-store"}); const b=await r.json(); if(!r.ok) throw new Error(b.error||"Sync failed"); setData({habits:b.habits||[],goals:b.goals||[]}); setSync("Synced to your Google account"); }
+    try { const r=await fetch("/api/habits",{cache:"no-store"}); const b=await r.json(); if(!r.ok) throw new Error(b.error||"Sync failed"); if(!Array.isArray(b.habits)||!Array.isArray(b.goals)) throw new Error("Saved habit data is invalid"); setData({habits:b.habits,goals:b.goals}); setLoaded(true); setSync("Synced to your Google account"); }
     catch(e){ setSync(e instanceof Error?e.message:"Cloud sync unavailable"); }
-    finally { setLoaded(true); }
   },[]);
   useEffect(()=>{void load();},[load]);
   useEffect(()=>{
