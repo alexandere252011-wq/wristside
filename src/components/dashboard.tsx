@@ -165,6 +165,17 @@ function Content({ data }: { data: DashboardData }) {
         </div>
       </section>
 
+      <section aria-label="Personal progress" className="grid gap-4 sm:grid-cols-2">
+        <Link href="/habits" className="card group flex items-center justify-between gap-4 p-5 transition hover:border-good/30">
+          <div><p className="text-xs font-medium text-good">PERSONAL PROGRESS</p><h2 className="mt-1 text-lg font-semibold">Habits & goals</h2><p className="mt-1 text-sm text-secondary">Build routines and track milestones.</p></div>
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-good/10 text-good transition group-hover:scale-105">↗</span>
+        </Link>
+        <Link href="/school" className="card group flex items-center justify-between gap-4 p-5 transition hover:border-sleep/30">
+          <div><p className="text-xs font-medium text-sleep">STAY ORGANIZED</p><h2 className="mt-1 text-lg font-semibold">School planner</h2><p className="mt-1 text-sm text-secondary">Upcoming classes, deadlines and tasks.</p></div>
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-sleep/10 text-sleep transition group-hover:scale-105">↗</span>
+        </Link>
+      </section>
+
       <section aria-labelledby="trends" className="space-y-4">
         <h2 id="trends" className="px-1 text-lg font-semibold tracking-tight">
           Trends <span className="font-normal text-muted">· last {data.rangeDays} days</span>
