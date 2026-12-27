@@ -46,7 +46,7 @@ export async function PUT(request: NextRequest) {
     if (!Array.isArray(body.entries) || body.entries.length > 200) return NextResponse.json({ error: "invalid_entries" }, { status: 400 });
     const entries: FoodNote[] = [];
     for (const entry of body.entries) {
-      if (!entry || typeof entry.id !== "string" || typeof entry.date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(entry.date) || typeof entry.meal !== "string" || !["Breakfast", "Lunch", "Dinner", "Snack", "Meal"].includes(entry.meal) || typeof entry.note !== "string" || !entry.note.trim() || entry.note.length > 500 || typeof entry.createdAt !== "number") return NextResponse.json({ error: "invalid_entry" }, { status: 400 });
+      if (!entry || typeof entry.id !== "string" || typeof entry.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || typeof entry.meal !== "string" || !["Breakfast", "Lunch", "Dinner", "Snack", "Meal"].includes(entry.meal) || typeof entry.note !== "string" || !entry.note.trim() || entry.note.length > 500 || typeof entry.createdAt !== "number") return NextResponse.json({ error: "invalid_entry" }, { status: 400 });
       entries.push({ id: entry.id.slice(0, 100), date: entry.date, meal: entry.meal, note: entry.note.trim(), createdAt: entry.createdAt });
     }
     const auth = await authorizedSession();
