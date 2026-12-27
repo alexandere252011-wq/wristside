@@ -21,27 +21,39 @@ function finite(value: unknown): number | null {
 }
 
 async function searchProducts(description: string): Promise<Product[]> {
-  const params = new URLSearchParams({
-    search_terms: description.slice(0, 180),
-    search_simple: "1",
-    action: "process",
-    json: "1",
-    page_size: "8",
-    fields: "code,product_name,brands,serving_size,nutriments",
-  });
-  const response = await fetch("https://world.openfoodfacts.org/cgi/search.pl?" + params.toString(), {
-    headers: { "User-Agent": "WristsideNutrition/1.0 (meal-estimation feature)" },
-    cache: "no-store",
-    signal: AbortSignal.timeout(9000),
-  });
-  if (!response.ok) return [];
-  const body = await response.json();
-  if (!Array.isArray(body.products)) return [];
-  return body.products.slice(0, 8).flatMap((p: any) => {
+  // Search each described component separately so a brand name is not buried
+  // inside a long sentence containing several different foods.
+  const queries = description
+    .split(/[,;\n]|\s+and\s+/i)
+    .map((part) => part.replace(/\b\d+(?:\.\d+)?\s*(?:g|kg|ml|l|oz|cups?|tbsp|tsp|slices?|pieces?)\b/gi, " ").trim())
+    .filter((part) => part.length >= 3)
+    .slice(0, 4);
+  const terms = queries.length ? queries : [description.slice(0, 180)];
+  const responses = await Promise.all(terms.map(async (term) => {
+    const params = new URLSearchParams({
+      search_terms: term.slice(0, 120),
+      search_simple: "1",
+      action: "process",
+      json: "1",
+      page_size: "5",
+      fields: "code,product_name,brands,serving_size,nutriments",
+    });
+    const response = await fetch("https://world.openfoodfacts.org/cgi/search.pl?" + params.toString(), {
+      headers: { "User-Agent": "WristsideNutrition/1.0 (meal-estimation feature)" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!response.ok) return [];
+    const body = await response.json();
+    return Array.isArray(body.products) ? body.products : [];
+  }));
+  const seen = new Set<string>();
+  return responses.flat().flatMap((p: any) => {
     const n = p?.nutriments ?? {};
     const code = typeof p?.code === "string" ? p.code : "";
     const name = typeof p?.product_name === "string" ? p.product_name : "";
-    if (!code || !name) return [];
+    if (!code || !name || seen.has(code)) return [];
+    seen.add(code);
     let kcal = finite(n["energy-kcal_100g"]);
     if (kcal === null) {
       const kj = finite(n["energy_100g"]);
@@ -57,7 +69,7 @@ async function searchProducts(description: string): Promise<Product[]> {
       carbs100g: finite(n.carbohydrates_100g),
       fat100g: finite(n.fat_100g),
     }];
-  });
+  }).slice(0, 12);
 }
 
 export async function POST(request: NextRequest) {
