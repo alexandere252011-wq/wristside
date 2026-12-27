@@ -14,7 +14,6 @@ export const SCOPES = [
 export function appUrl() {
   const url =
     process.env.APP_URL ||
-    // On Vercel, default to the production domain so one-click deploys need no extra config.
     (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) ||
     "http://localhost:3000";
   return url.replace(/\/$/, "");
@@ -31,7 +30,6 @@ export function buildAuthUrl(state: string, callbackUri = redirectUri()) {
     response_type: "code",
     scope: SCOPES.join(" "),
     access_type: "offline",
-    // Force the consent screen so Google always returns a refresh token.
     prompt: "consent",
     state,
   });
@@ -66,8 +64,12 @@ async function tokenRequest(body: Record<string, string>): Promise<TokenResponse
   return json;
 }
 
-export async function exchangeCode(code: string) {
-  return tokenRequest({ code, grant_type: "authorization_code", redirect_uri: redirectUri() });
+export async function exchangeCode(code: string, callbackUri = redirectUri()) {
+  return tokenRequest({
+    code,
+    grant_type: "authorization_code",
+    redirect_uri: callbackUri,
+  });
 }
 
 /**
