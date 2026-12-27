@@ -5,6 +5,8 @@ import {
   ArrowLeft,
   BookOpen,
   CalendarBlank,
+  CaretLeft,
+  CaretRight,
   CheckCircle,
   ClipboardText,
   GraduationCap,
@@ -82,7 +84,8 @@ export default function SchoolDashboard() {
   const [tasks, setTasks] = useState<SchoolTask[]>([]);
   const [tasksLoaded, setTasksLoaded] = useState(false);
   const [newTask, setNewTask] = useState("");
-  const [dueDate, setDueDate] = useState("");
+  const [dueDate, setDueDate] = useState(() => localDayKey(new Date()));
+  const [visibleMonth, setVisibleMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 
   const load = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
@@ -139,6 +142,18 @@ export default function SchoolDashboard() {
     });
   }, []);
   const selectedDate = dateFromKey(selectedDay);
+  const monthDays = useMemo(() => {
+    const first = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
+    const offset = (first.getDay() + 6) % 7;
+    const startDay = new Date(first);
+    startDay.setDate(first.getDate() - offset);
+    return Array.from({ length: 42 }, (_, index) => {
+      const day = new Date(startDay);
+      day.setDate(startDay.getDate() + index);
+      return day;
+    });
+  }, [visibleMonth]);
+  const selectedDayTasks = tasks.filter((task) => task.dueDate === selectedDay);
   const selectedDayEvents = useMemo(
     () => events.filter((event) => eventDayKey(event.start) === selectedDay),
     [events, selectedDay],
@@ -215,30 +230,40 @@ export default function SchoolDashboard() {
           </section>
 
           <section className="card p-5 sm:p-7">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-sleep">Weekly timetable</p><h2 className="mt-1 text-xl font-semibold tracking-tight">Your week at school</h2><p className="mt-1 text-xs text-muted">Choose a day to see your schedule.</p></div>
-              <span className="text-xs text-muted">{formatDay(new Date(), { month: "long", year: "numeric" })}</span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-sleep">School calendar</p><h2 className="mt-1 text-xl font-semibold tracking-tight">Your calendar</h2><p className="mt-1 text-xs text-muted">Select any day to see classes, schoolwork and your own plans.</p></div>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setVisibleMonth(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1))} className="grid size-10 place-items-center rounded-xl border border-line bg-surface-2 text-secondary hover:text-primary" aria-label="Previous month"><CaretLeft size={18} /></button>
+                <p className="min-w-36 text-center text-sm font-semibold">{visibleMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
+                <button type="button" onClick={() => setVisibleMonth(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1))} className="grid size-10 place-items-center rounded-xl border border-line bg-surface-2 text-secondary hover:text-primary" aria-label="Next month"><CaretRight size={18} /></button>
+                <button type="button" onClick={() => { const today = new Date(); setVisibleMonth(new Date(today.getFullYear(), today.getMonth(), 1)); setSelectedDay(localDayKey(today)); setDueDate(localDayKey(today)); }} className="rounded-xl border border-line px-3 py-2 text-xs font-medium text-secondary hover:text-primary">Today</button>
+              </div>
             </div>
-            <div className="mt-5 grid grid-cols-7 gap-2">
-              {weekDays.map((day) => {
+            <div className="mt-5 grid grid-cols-7 gap-1 sm:gap-2">
+              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => <div key={name} className="py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-muted">{name}</div>)}
+              {monthDays.map((day) => {
                 const key = localDayKey(day);
+                const inMonth = day.getMonth() === visibleMonth.getMonth();
                 const active = key === selectedDay;
-                const count = events.filter((event) => eventDayKey(event.start) === key && kind(event) === "class").length;
-                return <button key={key} type="button" onClick={() => setSelectedDay(key)} aria-pressed={active} className={`rounded-2xl border px-1 py-3 text-center transition ${active ? "border-sleep bg-sleep text-white shadow-sm" : "border-line bg-surface-2 text-secondary hover:border-sleep/50"}`}>
-                  <span className="block text-[10px] font-semibold uppercase tracking-wide">{day.toLocaleDateString(undefined, { weekday: "short" })}</span>
-                  <span className="mt-1 block text-lg font-semibold tabular">{day.getDate()}</span>
-                  <span className={`mt-1 block text-[9px] ${active ? "text-white/75" : "text-muted"}`}>{count} {count === 1 ? "class" : "classes"}</span>
+                const dayEvents = events.filter((event) => eventDayKey(event.start) === key);
+                const dayTasks = tasks.filter((task) => task.dueDate === key && !task.done);
+                const hasSchoolwork = dayEvents.some((event) => kind(event) === "exam" || kind(event) === "homework");
+                const hasClasses = dayEvents.some((event) => kind(event) === "class");
+                return <button key={key} type="button" onClick={() => { setSelectedDay(key); setDueDate(key); if (!inMonth) setVisibleMonth(new Date(day.getFullYear(), day.getMonth(), 1)); }} aria-pressed={active} className={`relative flex min-h-[66px] flex-col items-center justify-center rounded-xl border p-1 transition sm:min-h-[82px] sm:rounded-2xl ${active ? "border-sleep bg-sleep text-white shadow-sm" : inMonth ? "border-line bg-surface-2 text-primary hover:border-sleep/50" : "border-transparent bg-surface text-muted hover:bg-surface-2"}`}>
+                  <span className="text-sm font-semibold tabular">{day.getDate()}</span>
+                  <span className="mt-1 flex h-2 items-center gap-1">{hasClasses && <span className={`size-1.5 rounded-full ${active ? "bg-white/80" : "bg-sleep"}`} />}{hasSchoolwork && <span className={`size-1.5 rounded-full ${active ? "bg-white/80" : "bg-zone"}`} />}{dayTasks.length > 0 && <span className={`size-1.5 rounded-full ${active ? "bg-white/80" : "bg-good"}`} />}</span>
                 </button>;
               })}
             </div>
+            <div className="mt-4 flex flex-wrap gap-4 text-[11px] text-muted"><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-sleep" /> Classes</span><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-zone" /> Exams / homework</span><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-good" /> Your tasks</span></div>
           </section>
-
           <section className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
             <div className="card overflow-hidden">
               <div className="flex items-center justify-between border-b border-line px-5 py-5 sm:px-7">
                 <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-sleep">Daily timetable</p><h2 className="mt-1 text-xl font-semibold tracking-tight">{selectedDay === todayKey ? "Today's classes" : formatDay(selectedDate, { weekday: "long" })}</h2><p className="mt-1 text-xs text-muted">{formatDay(selectedDate)}</p></div>
                 <CalendarBlank size={22} className="text-muted" />
               </div>
+              {selectedDayTasks.length > 0 && <div className="border-b border-line bg-good/5 px-5 py-4 sm:px-7"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-good">Your tasks for this day</p>{selectedDayTasks.map((task) => <div key={task.id} className="flex items-center gap-2 py-1.5"><input type="checkbox" checked={task.done} onChange={(event) => setTasks((current) => current.map((item) => item.id === task.id ? { ...item, done: event.target.checked } : item))} aria-label={task.title} /><span className={task.done ? "text-sm text-muted line-through" : "text-sm text-primary"}>{task.title}</span></div>)}</div>}
               {todaysClasses.length ? (
                 <div className="divide-y divide-line px-5 sm:px-7">
                   {todaysClasses.map((event, index) => (
@@ -277,13 +302,13 @@ export default function SchoolDashboard() {
 
           <section className="card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5 sm:px-7">
-              <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-good">Personal checklist</p><h2 className="mt-1 text-xl font-semibold tracking-tight">My school to-do list</h2><p className="mt-1 text-xs text-muted">Add your own homework, revision, and reminders.</p></div>
+              <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-good">Personal checklist</p><h2 className="mt-1 text-xl font-semibold tracking-tight">My school to-do list</h2><p className="mt-1 text-xs text-muted">Add homework, revision or personal reminders. They’ll also appear on the calendar date you choose.</p></div>
               <div className="text-right"><p className="text-xl font-semibold tabular">{completedTasks}/{tasks.length}</p><p className="text-[11px] text-muted">completed</p></div>
             </div>
             <div className="p-5 sm:p-7">
               <form onSubmit={addTask} className="grid gap-2 sm:grid-cols-[1fr_170px_auto]">
                 <input value={newTask} onChange={(event) => setNewTask(event.target.value)} placeholder="e.g. Review chapter 3 for science" maxLength={120} className="min-w-0 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm outline-none transition placeholder:text-muted focus:border-sleep" aria-label="New school task" />
-                <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm text-secondary outline-none focus:border-sleep" aria-label="Task due date" />
+                <input type="date" value={dueDate} onChange={(event) => { setDueDate(event.target.value); if (event.target.value) { setSelectedDay(event.target.value); const d = dateFromKey(event.target.value); setVisibleMonth(new Date(d.getFullYear(), d.getMonth(), 1)); } }} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm text-secondary outline-none focus:border-sleep" aria-label="Task due date" />
                 <button type="submit" disabled={!newTask.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-ink-contrast transition hover:opacity-85 disabled:opacity-40"><Plus size={17} /> Add task</button>
               </form>
               <div className="mt-5 flex items-center justify-between gap-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Your tasks</p><p className="text-xs text-muted">{pendingTasks.length} remaining</p></div>
