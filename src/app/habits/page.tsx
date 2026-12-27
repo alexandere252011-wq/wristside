@@ -1,5 +1,6 @@
 "use client";
 
+import { notify } from "@/lib/notify";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Check, Plus, Target, Trash, TrendUp } from "@phosphor-icons/react";
 import AppNavigation from "@/components/app-navigation";
@@ -37,6 +38,22 @@ export default function HabitsPage() {
   },[data,loaded]);
   const doneToday=data.habits.filter(h=>h.completed.includes(today)).length;
   const weeklyChecks=data.habits.reduce((n,h)=>n+h.completed.filter(d=>week.includes(d)).length,0);
+  const [milestone, setMilestone] = useState("");
+  useEffect(() => {
+    const hits = data.goals.filter((g) => g.progress >= g.target).map((g) => `Goal reached: ${g.title}`);
+    for (const h of data.habits) for (const n of [7, 30, 100]) {
+      const streak = Array.from({ length: n }, (_, k) => new Date(Date.now() - k * 86400000).toLocaleDateString("en-CA"));
+      if (streak.every((d) => h.completed.includes(d))) hits.push(`${n} day streak: ${h.name}`);
+    }
+    try {
+      const seen: string[] = JSON.parse(localStorage.getItem("ws-milestones") || "[]");
+      const fresh = hits.filter((t) => !seen.includes(t));
+      if (!fresh.length) return;
+      localStorage.setItem("ws-milestones", JSON.stringify([...seen, ...fresh]));
+      setMilestone(fresh.join(" · "));
+      notify(fresh.join(" · "));
+    } catch {}
+  }, [data]);
   function addHabit(e:FormEvent){e.preventDefault();const name=habitName.trim();if(!name)return;setData(d=>({...d,habits:[...d.habits,{id:makeId(),name,completed:[] }]}));setHabitName("");}
   function addGoal(e:FormEvent){e.preventDefault();const target=Math.max(1,Math.min(100000,Number(goalTarget)||1));const title=goalTitle.trim();if(!title)return;setData(d=>({...d,goals:[...d.goals,{id:makeId(),title,target,progress:0,unit:goalUnit.trim()}]}));setGoalTitle("");}
   return <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-4 py-5 sm:px-6 md:py-8">
@@ -49,6 +66,7 @@ export default function HabitsPage() {
     </section>
     <section className="card p-5 sm:p-6">
       <div className="mb-5 flex items-center justify-between"><div><h2 className="text-lg font-semibold">Daily habits</h2><p className="text-xs text-muted">Check off what you complete each day.</p></div><span className="rounded-full bg-good/10 px-3 py-1 text-xs text-good">{doneToday}/{data.habits.length} today</span></div>
+      {milestone && <p role="status" className="rounded-2xl bg-ink p-3 text-sm font-semibold text-ink-contrast">🎉 {milestone}</p>}
       {data.habits.length===0?<p className="py-5 text-sm text-secondary">Add your first habit below to start tracking.</p>:<div className="divide-y divide-line">{data.habits.map(h=><div key={h.id} className="flex items-center gap-3 py-3"><button aria-label={h.completed.includes(today)?`Uncheck ${h.name}`:`Complete ${h.name}`} onClick={()=>setData(d=>({...d,habits:d.habits.map(x=>x.id===h.id?{...x,completed:x.completed.includes(today)?x.completed.filter(v=>v!==today):[...x.completed,today]}:x)}))} className={`grid size-8 shrink-0 place-items-center rounded-xl border transition ${h.completed.includes(today)?"border-good bg-good text-ink-contrast":"border-line text-muted hover:border-good"}`}>{h.completed.includes(today)&&<Check size={17} weight="bold"/>}</button><span className={`flex-1 text-sm ${h.completed.includes(today)?"text-secondary line-through":""}`}>{h.name}</span><div className="hidden gap-1 sm:flex">{week.map(d=><span key={d} title={d} className={`size-2 rounded-full ${h.completed.includes(d)?"bg-good":"bg-surface-2"}`}/>)}</div><button aria-label={`Delete ${h.name}`} onClick={()=>setData(d=>({...d,habits:d.habits.filter(x=>x.id!==h.id)}))} className="p-2 text-muted hover:text-bad"><Trash size={16}/></button></div>)}</div>}
       <form onSubmit={addHabit} className="mt-4 flex gap-2"><input value={habitName} onChange={e=>setHabitName(e.target.value)} maxLength={80} placeholder="Add a habit…" className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-good"/><button className="flex items-center gap-2 rounded-xl bg-good px-4 py-3 text-sm font-semibold text-ink-contrast"><Plus size={17}/> Add</button></form>
     </section>
