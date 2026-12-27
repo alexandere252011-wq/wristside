@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Reminders from "./reminders";
 import AppNavigation from "./app-navigation";
 import { useEffect, useState } from "react";
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
@@ -114,7 +115,7 @@ export default function Nutrition({ compact = false }: { compact?: boolean }) {
       <section className="card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold">Hydration · {sum("water")} mL</h2>
-          <div className="flex gap-2">{[250, 500].map((ml) => <button key={ml} onClick={() => void change((all) => [...all, { id: crypto.randomUUID(), date: day, meal: "Water", note: "Water", water: ml, createdAt: Date.now() }])} className={pill(false)}>+ {ml} mL</button>)}</div>
+          <div className="flex gap-2"><Reminders />{[250, 500].map((ml) => <button key={ml} onClick={() => void change((all) => [...all, { id: crypto.randomUUID(), date: day, meal: "Water", note: "Water", water: ml, createdAt: Date.now() }])} className={pill(false)}>+ {ml} mL</button>)}</div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2" aria-hidden>
           {Array.from({ length: Math.ceil(sum("water") / 250) }, (_, i) => <span key={i} className="h-10 w-7 rounded-b-xl rounded-t-sm" style={{ background: color.water }} />)}

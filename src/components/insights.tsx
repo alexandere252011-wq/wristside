@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Lifts from "./lifts";
+import { loadFood, localDay } from "@/lib/food";
 import type { DashboardData } from "@/lib/types";
 
 const avg = (n: number[]) => (n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0);
@@ -34,12 +36,25 @@ export default function Insights({ data }: { data: DashboardData }) {
   async function weekly() {
     setReport("Writing your report…");
     try {
-      const context = JSON.stringify({ days: week, sleep: nights.map((n) => ({ date: n.date, minutes: n.minutesAsleep })), workouts: recent.map((w) => ({ name: w.name, minutes: w.durationMinutes })) });
-      const r = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ context, messages: [{ role: "user", content: "Write a short weekly report on my sleep and activity, with one achievable goal. Be honest." }] }) });
+      const get = (url: string): Promise<any> => fetch(url, { cache: "no-store" }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
+      const [school, goals, food] = await Promise.all([get("/api/school-tasks"), get("/api/habits"), loadFood().catch(() => [])]);
+      const context = JSON.stringify({ food: food.filter((f) => f.date >= (week[0]?.date ?? localDay())).slice(-30).map((f) => [f.date, f.meal, f.note.slice(0, 60)]), school: (school.tasks ?? []).slice(0, 20), goals: goals.goals, habits: goals.habits?.map((h: { name: string; completed: string[] }) => [h.name, h.completed.slice(-7)]), days: week, sleep: nights.map((n) => ({ date: n.date, minutes: n.minutesAsleep })), workouts: recent.map((w) => ({ name: w.name, minutes: w.durationMinutes })) });
+      const r = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ context, messages: [{ role: "user", content: "Write a short weekly report on my fitness, nutrition, sleep, school and goals, with one achievable goal. Be honest." }] }) });
       const b = await r.json();
       setReport(b.answer || b.error || "No report this time.");
+      if (b.answer) localStorage.setItem("ws-report", JSON.stringify([localDay(), b.answer]));
     } catch { setReport("Could not reach the coach."); }
   }
+
+  useEffect(() => {
+    try {
+      const [date, text] = JSON.parse(localStorage.getItem("ws-report") || "[]");
+      if (text) setReport(text);
+      if (new Date().getDay() === 0 && date !== localDay()) void weekly();
+    } catch {}
+    // Runs once per visit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -69,6 +84,7 @@ export default function Insights({ data }: { data: DashboardData }) {
         <button onClick={() => void weekly()} className="mt-3 rounded-full bg-ink px-4 py-2 font-semibold text-ink-contrast">Create report</button>
         <p className="mt-3 whitespace-pre-wrap text-secondary">{report}</p>
       </section>
+      <Lifts />
     </div>
   );
 }

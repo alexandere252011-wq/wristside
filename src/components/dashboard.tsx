@@ -10,6 +10,8 @@ import { SettingsProvider } from "@/lib/settings";
 import type { DashboardData } from "@/lib/types";
 import { HeartTrend, NutritionTrend, SleepTrend, StepsTrend, ZoneTrend } from "./charts";
 import Morning from "./morning";
+import Calendar from "./calendar";
+import Widgets from "./widgets";
 import Insights from "./insights";
 import Nutrition from "./nutrition";
 import Footer from "./footer";
@@ -176,10 +178,10 @@ function Content({ data }: { data: DashboardData }) {
         ))}
       </div>
       <div className={tab === "Today" ? "space-y-8" : "hidden"}>
-      <Morning data={data} />
+      <Widgets items={{ "Your day": <Morning data={data} />, "Calendar": <Calendar data={data} /> }} />
 
       </div>
-      {tab === "Health" && <Insights data={data} />}
+      <div className={tab === "Health" ? "" : "hidden"}><Insights data={data} /></div>
       <div className={tab === "Health" ? "mt-8" : "hidden"}>
       <section id="health" aria-label="Today" className="grid scroll-mt-8 gap-4 lg:grid-cols-12">
         <div className="grid lg:col-span-5">
