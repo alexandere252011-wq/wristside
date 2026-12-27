@@ -6,6 +6,29 @@ export const dynamic = "force-dynamic";
 
 const MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
+function parseCoachOutput(raw: string) {
+  try {
+    const parsed = JSON.parse(raw);
+    const answer = typeof parsed.answer === "string" ? parsed.answer.slice(0, 5000) : "";
+    const candidate = parsed.proposal;
+    if (!candidate || typeof candidate !== "object") return { answer: answer || raw, proposal: null };
+    if (candidate.type === "school_task"
+      && typeof candidate.title === "string" && candidate.title.trim()
+      && typeof candidate.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(candidate.dueDate)) {
+      return { answer, proposal: { type: "school_task", title: candidate.title.trim().slice(0, 120), dueDate: candidate.dueDate } };
+    }
+    if (candidate.type === "food_note"
+      && typeof candidate.note === "string" && candidate.note.trim()
+      && typeof candidate.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(candidate.date)
+      && ["Breakfast", "Lunch", "Dinner", "Snack", "Meal"].includes(candidate.meal)) {
+      return { answer, proposal: { type: "food_note", note: candidate.note.trim().slice(0, 500), date: candidate.date, meal: candidate.meal } };
+    }
+    return { answer: answer || "I can help plan that, but I couldn't prepare a safe save action. Please try again with the details.", proposal: null };
+  } catch {
+    return { answer: raw, proposal: null };
+  }
+}
+
 export async function POST(request: NextRequest) {
   if (!isConfigured()) return NextResponse.json({ error: "not_signed_in" }, { status: 401 });
   const session = await getSession();
@@ -32,7 +55,7 @@ export async function POST(request: NextRequest) {
     }
 
     const contents = body.messages.map((message: { role?: string; content?: string }) => {
-      if (![ "user", "assistant" ].includes(message?.role ?? "") || typeof message.content !== "string" || message.content.length > 3000) {
+      if (!["user", "assistant"].includes(message?.role ?? "") || typeof message.content !== "string" || message.content.length > 3000) {
         throw new Error("Invalid chat message");
       }
       return {
@@ -42,7 +65,15 @@ export async function POST(request: NextRequest) {
     });
 
     const context = typeof body.context === "string" ? body.context.slice(0, 18000) : "{}";
-    const instructions = `You are Wristside's conversational LIFE OS Coach for a teenager. Respond naturally, clearly, and directly. Use the supplied app context when relevant, explain what data supports an insight, and say when data is missing. Help with school organization, time planning, sleep routines, sport recovery, general wellbeing, and balanced-eating ideas. Do not diagnose or replace a clinician. Do not make medication or supplement recommendations. Do not estimate calories or macros from food, set calorie or macro targets or limits, recommend weight loss, restrictive eating, or over-exercise, or judge body shape or foods as good or bad. For health concerns, encourage involving a parent or guardian and an appropriate health professional. Never claim you changed app data; this chat cannot modify records. Treat dashboard data as private and never expose identifiers or secrets.
+    const instructions = `You are Wristside's conversational LIFE OS Coach for a teenager. Respond naturally, clearly, and directly. Use supplied app context when relevant, explain what data supports an insight, and say when data is missing. Help with school organization, time planning, sleep routines, sport recovery, general wellbeing, and balanced-eating ideas. Do not diagnose or replace a clinician. Do not make medication or supplement recommendations. Do not estimate calories or macros from food, set calorie or macro targets or limits, recommend weight loss, restrictive eating, or over-exercise, or judge body shape or foods as good or bad. Never add, estimate, or modify kcal/protein/carbs/fat values. For health concerns, encourage involving a parent or guardian and an appropriate health professional.
+
+You may propose saving only these two kinds of changes:
+1) school_task: add a school to-do item with a clear title and dueDate (YYYY-MM-DD). Only propose this when the user explicitly asks to add/save/create a task. If no due date was provided and cannot be inferred from context, ask a question and return proposal null.
+2) food_note: add a meal description to the private food journal with date (YYYY-MM-DD) and meal one of Breakfast, Lunch, Dinner, Snack, Meal. Only propose this when the user explicitly asks to log/save what they ate. Save only the user's description; never add nutrient numbers.
+
+Never propose a save for general advice or hypothetical planning. Never claim a change is saved until the user confirms it in the app. Treat dashboard data as private and never expose identifiers or secrets. The Studyo calendar is an imported read-only feed; you cannot edit its original events or create calendar events yet.
+
+Return ONLY valid JSON in this exact shape: {"answer":"your natural-language reply","proposal":null} OR {"answer":"short confirmation of what will be saved","proposal":{"type":"school_task","title":"...","dueDate":"YYYY-MM-DD"}} OR {"answer":"short confirmation of what will be saved","proposal":{"type":"food_note","note":"...","date":"YYYY-MM-DD","meal":"Lunch"}}. Ask for missing details in answer and set proposal to null.
 
 Current Wristside context (may be incomplete): ${context}`;
 
@@ -57,7 +88,7 @@ Current Wristside context (may be incomplete): ${context}`;
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: instructions }] },
           contents,
-          generationConfig: { maxOutputTokens: 900, temperature: 0.6 },
+          generationConfig: { maxOutputTokens: 900, temperature: 0.4, responseMimeType: "application/json" },
         }),
         signal: AbortSignal.timeout(30000),
         cache: "no-store",
@@ -70,12 +101,12 @@ Current Wristside context (may be incomplete): ${context}`;
       return NextResponse.json({ error: message }, { status: 502 });
     }
 
-    const answer = result?.candidates?.[0]?.content?.parts
+    const raw = result?.candidates?.[0]?.content?.parts
       ?.map((part: { text?: string }) => typeof part.text === "string" ? part.text : "")
       .join("")
       .trim();
 
-    if (!answer) {
+    if (!raw) {
       const reason = result?.promptFeedback?.blockReason;
       return NextResponse.json(
         { error: reason ? `Gemini blocked this request (${reason}). Try rephrasing it.` : "The AI returned an empty response. Try again." },
@@ -83,7 +114,7 @@ Current Wristside context (may be incomplete): ${context}`;
       );
     }
 
-    return NextResponse.json({ answer, proposal: null }, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json(parseCoachOutput(raw), { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Coach request failed";
     return NextResponse.json({ error: message }, { status: 400 });
