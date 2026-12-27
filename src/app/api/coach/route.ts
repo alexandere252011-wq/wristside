@@ -10,6 +10,8 @@ function parseCoachOutput(raw: string) {
   try {
     const parsed = JSON.parse(raw);
     const answer = typeof parsed.answer === "string" ? parsed.answer.slice(0, 5000) : "";
+    const foods = (Array.isArray(parsed.foods) ? parsed.foods : []).slice(0, 8).filter((f: { note?: unknown; date?: unknown }) => typeof f?.note === "string" && /^\d{4}-\d{2}-\d{2}$/.test(String(f.date)));
+    if (foods.length) return { answer, proposal: null, foods };
     const candidate = parsed.proposal;
     if (!candidate || typeof candidate !== "object") return { answer: answer || raw, proposal: null };
     if (candidate.type === "school_task"
@@ -54,13 +56,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "invalid_messages" }, { status: 400 });
     }
 
-    const contents = body.messages.map((message: { role?: string; content?: string }) => {
+    const contents = body.messages.map((message: { role?: string; content?: string }, index: number) => {
       if (!["user", "assistant"].includes(message?.role ?? "") || typeof message.content !== "string" || message.content.length > 3000) {
         throw new Error("Invalid chat message");
       }
       return {
         role: message.role === "assistant" ? "model" : "user",
-        parts: [{ text: message.content }],
+        parts: [
+          { text: message.content },
+          ...(index === body.messages.length - 1 && typeof body.image === "string" && body.image.startsWith("data:image/jpeg;base64,") && body.image.length < 3_000_000
+            ? [{ inlineData: { mimeType: "image/jpeg", data: body.image.split(",")[1] } }]
+            : []),
+        ],
       };
     });
 
@@ -75,6 +82,8 @@ Never propose a save for general advice or hypothetical planning. Never claim a 
 
 Return ONLY valid JSON in this exact shape: {"answer":"your natural-language reply","proposal":null} OR {"answer":"short confirmation of what will be saved","proposal":{"type":"school_task","title":"...","dueDate":"YYYY-MM-DD"}} OR {"answer":"short confirmation of what will be saved","proposal":{"type":"food_note","note":"...","date":"YYYY-MM-DD","meal":"Lunch"}}. Ask for missing details in answer and set proposal to null.
 
+FOOD LOGGING (replaces food_note above): when the user says they ate or drank something, or sends a food photo to log, return {"answer":"...","proposal":null,"foods":[{"id":"","note":"food, brand, portion assumed","date":"YYYY-MM-DD","meal":"Breakfast|Lunch|Dinner|Snack|Water","kcal":0,"protein":0,"carbs":0,"fat":0,"water":0}]}. It saves immediately. Use the named brand's typical values from memory, say they are estimates, and state the portion so it can be edited. Water is in millilitres. To correct an entry reuse its id from the context. Never set calorie or weight targets or encourage restriction. Be honest and disagree kindly when a plan is a bad idea.
+
 Current Wristside context (may be incomplete): ${context}`;
 
     const response = await fetch(
@@ -88,7 +97,7 @@ Current Wristside context (may be incomplete): ${context}`;
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: instructions }] },
           contents,
-          generationConfig: { maxOutputTokens: 900, temperature: 0.4, responseMimeType: "application/json" },
+          generationConfig: { maxOutputTokens: 4000, temperature: 0.4, responseMimeType: "application/json" },
         }),
         signal: AbortSignal.timeout(30000),
         cache: "no-store",
