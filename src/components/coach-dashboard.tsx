@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Brain, PaperPlaneRight, Plus, Check, Utensils, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, Brain, PaperPlaneRight, Plus, Check, Utensils, Trash, BowlFood } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { DashboardData } from "@/lib/types";
@@ -150,7 +150,7 @@ export default function CoachDashboard() {
   return (
     <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-7 px-4 py-8 sm:px-6 md:py-12">
       <header className="space-y-3">
-        <Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary"><ArrowLeft size={14} /> Back to health dashboard</Link>
+        <div className="flex flex-wrap items-center justify-between gap-3"><Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary"><ArrowLeft size={14} /> Back to health dashboard</Link><Link href="/nutrition" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary"><BowlFood size={14} /> Dad Nutrition</Link></div>
         <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase"><span className="text-good">Wristside</span> · LIFE OS COACH</p>
         <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">Your coach</h1>
         <p className="max-w-2xl text-sm leading-relaxed text-secondary">A real AI conversation connected to the information your dashboard can access. Ask about your routine, school workload, sleep, activity, training, or food journal.</p>
