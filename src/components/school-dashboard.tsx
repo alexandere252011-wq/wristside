@@ -2,7 +2,6 @@
 
 import {
   ArrowClockwise,
-  ArrowLeft,
   BookOpen,
   CalendarBlank,
   CaretLeft,
@@ -263,12 +262,10 @@ export default function SchoolDashboard() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-7 px-4 py-8 sm:px-6 md:py-12">\n      <AppNavigation active="school" />
+    <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-4 py-5 sm:px-6 md:py-8">
+      <AppNavigation active="school" />
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="space-y-3">
-          <Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary">
-            <ArrowLeft size={14} /> Back to health dashboard
-          </Link>
           <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase"><span className="text-sleep">Wristside</span> · STUDENT PLANNER</p>
           <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">School planner</h1>
           <p className="text-sm text-secondary">Your timetable, deadlines, and personal school checklist.</p>
