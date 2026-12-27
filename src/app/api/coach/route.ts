@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "coach_not_configured" }, { status: 503 });
+  if (!apiKey) return NextResponse.json({ error: "The AI coach is not connected yet. A parent or guardian needs to add the private OPENAI_API_KEY in Vercel settings." }, { status: 503 });
 
   try {
     const body = await request.json();
