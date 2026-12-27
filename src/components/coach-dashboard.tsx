@@ -58,7 +58,8 @@ export default function CoachDashboard() {
       schoolCalendar: Array.isArray(agenda.events) ? agenda.events.slice(0, 50) : [],
       schoolTasks: Array.isArray(tasks.tasks) ? tasks.tasks : [],
       foodJournal: Array.isArray(journal.entries) ? journal.entries.slice(-40) : [],
-      notes: "Wearable data may be incomplete. Food macros are estimates.",
+      foodJournalError: foodResponse.ok ? null : (journal.error || "Food journal unavailable"),
+      notes: "Wearable data may be incomplete. Food journal data is unavailable when Google Drive reports an error.",
     });
   }, []);
 
@@ -112,11 +113,14 @@ export default function CoachDashboard() {
       } else {
         const currentResponse = await fetch("/api/food-journal", { cache: "no-store" });
         const currentBody = await currentResponse.json();
-        if (!currentResponse.ok || !Array.isArray(currentBody.entries)) throw new Error("Could not load your food journal");
+        if (!currentResponse.ok || !Array.isArray(currentBody.entries)) throw new Error(currentBody.error || "Could not load your food journal");
         const entry: FoodNote = { id: crypto.randomUUID(), date: proposal.date, meal: proposal.meal, note: proposal.note, createdAt: Date.now() };
         const entries = [...currentBody.entries, entry].slice(-200);
         const saved = await fetch("/api/food-journal", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries }) });
-        if (!saved.ok) throw new Error("Could not save the food note");
+        if (!saved.ok) {
+          const saveError = await saved.json().catch(() => ({}));
+          throw new Error(saveError.error || "Could not save the food note");
+        }
         setMessages((current) => [...current, { role: "assistant" as const, content: "Saved that in your food journal." }].slice(-14));
       }
       setProposal(null);
