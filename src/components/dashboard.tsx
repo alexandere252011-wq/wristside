@@ -10,6 +10,7 @@ import { SettingsProvider } from "@/lib/settings";
 import type { DashboardData } from "@/lib/types";
 import { HeartTrend, NutritionTrend, SleepTrend, StepsTrend, ZoneTrend } from "./charts";
 import Morning from "./morning";
+import Insights from "./insights";
 import Nutrition from "./nutrition";
 import Footer from "./footer";
 import { Segmented, staggerParent } from "./primitives";
@@ -144,6 +145,13 @@ export default function Dashboard({ demo }: { demo: boolean }) {
 function Content({ data }: { data: DashboardData }) {
   const { days, sleep, workouts } = data;
   const reduce = useReducedMotion();
+  const [tab, setTab] = useState("Today");
+  useEffect(() => {
+    const read = () => { if (location.hash === "#health") setTab("Health"); };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
   return (
     <motion.div variants={staggerParent} initial={reduce ? false : "hidden"} animate="show" className="flex flex-col gap-10">
       {data.errors.length > 0 && (
@@ -162,8 +170,17 @@ function Content({ data }: { data: DashboardData }) {
         </details>
       )}
 
+      <div role="tablist" aria-label="Home sections" className="sticky top-2 z-10 my-4 flex gap-1 rounded-full border border-line bg-surface p-1">
+        {["Today", "Health", "Trends"].map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`flex-1 rounded-full py-2 text-sm font-semibold ${tab === t ? "bg-ink text-ink-contrast" : "text-secondary"}`}>{t}</button>
+        ))}
+      </div>
+      <div className={tab === "Today" ? "space-y-8" : "hidden"}>
       <Morning data={data} />
 
+      </div>
+      {tab === "Health" && <Insights data={data} />}
+      <div className={tab === "Health" ? "mt-8" : "hidden"}>
       <section id="health" aria-label="Today" className="grid scroll-mt-8 gap-4 lg:grid-cols-12">
         <div className="grid lg:col-span-5">
           <TodayCard today={days[days.length - 1]} avgSteps={average(days.map((d) => d.steps))} />
@@ -175,6 +192,8 @@ function Content({ data }: { data: DashboardData }) {
         </div>
       </section>
 
+      </div>
+      <div className={tab === "Today" ? "mt-8" : "hidden"}>
       <section aria-label="Personal progress" className="grid gap-4 sm:grid-cols-2">
         <Link href="/habits" className="card group flex items-center justify-between gap-4 p-5 transition hover:border-good/30">
           <div><p className="text-xs font-medium text-good">PERSONAL PROGRESS</p><h2 className="mt-1 text-lg font-semibold">Habits & goals</h2><p className="mt-1 text-sm text-secondary">Build routines and track milestones.</p></div>
@@ -186,6 +205,8 @@ function Content({ data }: { data: DashboardData }) {
         </Link>
       </section>
 
+      </div>
+      {tab === "Trends" && <div className="mt-4">
       <section aria-labelledby="trends" className="space-y-4">
         <h2 id="trends" className="px-1 text-lg font-semibold tracking-tight">
           Trends <span className="font-normal text-muted">· last {data.rangeDays} days</span>
@@ -200,6 +221,7 @@ function Content({ data }: { data: DashboardData }) {
           <Workouts workouts={workouts} />
         </div>
       </section>
+      </div>}
     </motion.div>
   );
 }

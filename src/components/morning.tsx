@@ -19,11 +19,11 @@ export default function Morning({ data }: { data: DashboardData }) {
   const next = tasks?.filter((t) => !t.done && t.dueDate > localDay()).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
   const stats = [
     ["Last sleep", night ? `${Math.floor(night.minutesAsleep / 60)}h ${Math.round(night.minutesAsleep % 60)}m` : "No data", "#9b8cf0"],
-    ["Steps", data.days.at(-1)?.steps?.toLocaleString() ?? "No data", "#c8f36a"],
+    ["Steps", data.days.at(-1)?.steps?.toLocaleString() ?? "No data", "#7cb8ff"],
     ["Water today", water === null ? "–" : `${water} mL`, "#45b7e8"],
   ];
   return (
-    <section aria-label="Your day" className="card overflow-hidden p-6 sm:p-8" style={{ background: "radial-gradient(circle at 0 0, rgb(200 243 106 / .18), transparent 55%), radial-gradient(circle at 100% 0, rgb(155 140 240 / .22), transparent 55%), var(--surface)" }}>
+    <section aria-label="Your day" className="card overflow-hidden p-6 sm:p-8" style={{ background: "radial-gradient(circle at 0 0, rgb(124 184 255 / .18), transparent 55%), radial-gradient(circle at 100% 0, rgb(155 140 240 / .22), transparent 55%), var(--surface)" }}>
       <p className="text-xs uppercase tracking-widest text-muted">{new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })}</p>
       <h1 className="mt-1 text-4xl font-semibold tracking-tighter">{hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}</h1>
       <div className="mt-6 grid grid-cols-3 gap-3">

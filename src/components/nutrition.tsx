@@ -6,7 +6,7 @@ import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis
 import { loadFood, localDay, saveFood, type Food } from "@/lib/food";
 
 const fields = ["kcal", "protein", "carbs", "fat"] as const;
-const color = { kcal: "#8fbf1f", protein: "#8fbf1f", carbs: "#9b8cf0", fat: "#f0a95c", water: "#45b7e8" };
+const color = { kcal: "#4f9bff", protein: "#4f9bff", carbs: "#9b8cf0", fat: "#f0a95c", water: "#45b7e8" };
 const input = "rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-primary";
 const pill = (on: boolean) => `rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${on ? "bg-ink text-ink-contrast" : "border border-line text-secondary"}`;
 

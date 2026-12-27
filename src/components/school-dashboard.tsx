@@ -16,6 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import Link from "next/link";
 import AppNavigation from "./app-navigation";
+import StudyTools from "./study-tools";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 type SchoolEvent = {
@@ -264,6 +265,7 @@ export default function SchoolDashboard() {
   return (
     <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-4 py-5 sm:px-6 md:py-8">
       <AppNavigation active="school" />
+      <StudyTools />
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="space-y-3">
           <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase"><span className="text-sleep">Wristside</span> · STUDENT PLANNER</p>
