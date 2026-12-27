@@ -32,6 +32,21 @@ type NutritionEntry = {
   createdAt: number;
 };
 
+
+async function googleError(response: Response, action: string): Promise<Error> {
+  let detail = "";
+  try {
+    const body = await response.json();
+    detail = typeof body?.error?.message === "string" ? body.error.message : "";
+    if (!detail && typeof body?.error === "string") detail = body.error;
+  } catch {
+    try { detail = (await response.text()).slice(0, 300); } catch {}
+  }
+  return new Error(
+    `${action} failed (Google Drive HTTP ${response.status}${response.statusText ? " " + response.statusText : ""})${detail ? ": " + detail : ". Check that the Drive API is enabled and the Google account granted the app-data permission."}`
+  );
+}
+
 async function authorizedSession() {
   if (!isConfigured()) return { error: NextResponse.json({ error: "not_signed_in" }, { status: 401 }) };
   const session = await getSession();
@@ -47,7 +62,7 @@ async function getFileId(token: string): Promise<string | null> {
     headers: { Authorization: "Bearer " + token },
     cache: "no-store",
   });
-  if (!response.ok) throw new Error("Private Dad Nutrition storage could not be reached");
+  if (!response.ok) throw await googleError(response, "Finding the private nutrition file");
   const data = await response.json();
   return typeof data.files?.[0]?.id === "string" ? data.files[0].id : null;
 }
@@ -62,7 +77,7 @@ export async function GET() {
       headers: { Authorization: "Bearer " + auth.accessToken },
       cache: "no-store",
     });
-    if (!response.ok) throw new Error("Could not read Dad Nutrition history");
+    if (!response.ok) throw await googleError(response, "Reading nutrition history");
     const entries = await response.json();
     if (!Array.isArray(entries)) throw new Error("Dad Nutrition data is invalid");
     return NextResponse.json({ entries }, { headers: { "Cache-Control": "private, no-store" } });
@@ -138,7 +153,7 @@ export async function PUT(request: NextRequest) {
         headers: { Authorization: "Bearer " + auth.accessToken, "Content-Type": "application/json" },
         body: JSON.stringify({ name: FILE_NAME, mimeType: "application/json", parents: ["appDataFolder"] }),
       });
-      if (!created.ok) throw new Error("Could not create private Dad Nutrition storage");
+      if (!created.ok) throw await googleError(created, "Creating private nutrition storage");
       const metadata = await created.json();
       if (typeof metadata.id !== "string" || !metadata.id) throw new Error("Google Drive returned an invalid nutrition file ID");
       id = metadata.id;
@@ -150,7 +165,7 @@ export async function PUT(request: NextRequest) {
       headers: { Authorization: "Bearer " + auth.accessToken, "Content-Type": "application/json" },
       body: JSON.stringify(entries),
     });
-    if (!saved.ok) throw new Error("Could not save Dad Nutrition history");
+    if (!saved.ok) throw await googleError(saved, "Saving nutrition history");
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Nutrition save failed" }, { status: 502 });
