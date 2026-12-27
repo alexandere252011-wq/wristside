@@ -9,8 +9,11 @@ export async function GET(req: NextRequest) {
       { status: 500 },
     );
   }
+
   const session = await getSession();
   session.oauthState = crypto.randomUUID();
+  session.oauthRedirectUri = new URL("/api/auth/callback", req.nextUrl.origin).toString();
   await session.save();
-  return NextResponse.redirect(buildAuthUrl(session.oauthState));
+
+  return NextResponse.redirect(buildAuthUrl(session.oauthState, session.oauthRedirectUri));
 }
