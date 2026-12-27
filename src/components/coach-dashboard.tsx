@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Brain, PaperPlaneRight, Plus, Check, Utensils, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, Brain, PaperPlaneRight, Plus, Check, Trash, BowlFood } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { DashboardData } from "@/lib/types";
@@ -75,7 +75,8 @@ export default function CoachDashboard() {
     event.preventDefault();
     const text = draft.trim();
     if (!text || sending) return;
-    const next = [...messages, { role: "user" as const, content: text }].slice(-14);
+    const userMessage: Message = { role: "user", content: text };
+    const next: Message[] = [...messages, userMessage].slice(-14);
     setMessages(next);
     setDraft("");
     setSending(true);
@@ -86,9 +87,9 @@ export default function CoachDashboard() {
       const response = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: next, context: appContext }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Coach could not respond");
-      if (body.answer) setMessages((current) => [...current, { role: "assistant", content: body.answer }].slice(-14));
+      if (body.answer) setMessages((current) => [...current, { role: "assistant" as const, content: body.answer }].slice(-14));
       if (body.proposal) setProposal(body.proposal);
-      if (!body.answer && !body.proposal) setMessages((current) => [...current, { role: "assistant", content: "I couldn't form a response that time. Try asking another way." }].slice(-14));
+      if (!body.answer && !body.proposal) setMessages((current) => [...current, { role: "assistant" as const, content: "I couldn't form a response that time. Try asking another way." }].slice(-14));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally { setSending(false); }
@@ -107,7 +108,7 @@ export default function CoachDashboard() {
         tasks.unshift({ id: crypto.randomUUID(), title: proposal.title, dueDate: proposal.dueDate, done: false, createdAt: Date.now() });
         const saved = await fetch("/api/school-tasks", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tasks }) });
         if (!saved.ok) throw new Error("Could not save the school task");
-        setMessages((current) => [...current, { role: "assistant", content: "Added to your school to-do list." }].slice(-14));
+        setMessages((current) => [...current, { role: "assistant" as const, content: "Added to your school to-do list." }].slice(-14));
       } else {
         const currentResponse = await fetch("/api/food-journal", { cache: "no-store" });
         const currentBody = await currentResponse.json();
@@ -117,7 +118,7 @@ export default function CoachDashboard() {
         const saved = await fetch("/api/food-journal", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries }) });
         if (!saved.ok) throw new Error("Could not save the food note");
         setFood(entries);
-        setMessages((current) => [...current, { role: "assistant", content: "Saved that in your food journal." }].slice(-14));
+        setMessages((current) => [...current, { role: "assistant" as const, content: "Saved that in your food journal." }].slice(-14));
       }
       setProposal(null);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save that change"); }
@@ -150,7 +151,7 @@ export default function CoachDashboard() {
   return (
     <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-7 px-4 py-8 sm:px-6 md:py-12">
       <header className="space-y-3">
-        <Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary"><ArrowLeft size={14} /> Back to health dashboard</Link>
+        <div className="flex flex-wrap items-center justify-between gap-3"><Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary"><ArrowLeft size={14} /> Back to health dashboard</Link><Link href="/nutrition" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary"><BowlFood size={14} /> Dad Nutrition</Link></div>
         <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase"><span className="text-good">Wristside</span> · LIFE OS COACH</p>
         <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">Your coach</h1>
         <p className="max-w-2xl text-sm leading-relaxed text-secondary">A real AI conversation connected to the information your dashboard can access. Ask about your routine, school workload, sleep, activity, training, or food journal.</p>
@@ -169,7 +170,7 @@ export default function CoachDashboard() {
       </section>
 
       <section className="card p-5 sm:p-7">
-        <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-zone/10 text-zone"><Utensils size={20} /></span><div><h2 className="font-semibold">Food journal</h2><p className="text-xs text-muted">Simple meal notes, synced privately across signed-in devices</p></div></div>
+        <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-zone/10 text-zone"><BowlFood size={20} /></span><div><h2 className="font-semibold">Food journal</h2><p className="text-xs text-muted">Simple meal notes, synced privately across signed-in devices</p></div></div>
         <form onSubmit={addFood} className="mt-5 grid gap-2 sm:grid-cols-[130px_150px_1fr_auto]">
           <select value={foodMeal} onChange={(e) => setFoodMeal(e.target.value)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm"><option>Meal</option><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select>
           <input type="date" value={foodDate} onChange={(e) => setFoodDate(e.target.value)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm" />

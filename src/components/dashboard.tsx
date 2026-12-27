@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Brain, SignOut, WarningCircle } from "@phosphor-icons/react";
+import { BookOpen, Brain, BowlFood, SignOut, WarningCircle } from "@phosphor-icons/react";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -80,6 +80,7 @@ export default function Dashboard({ demo }: { demo: boolean }) {
             <Segmented label="Date range" options={RANGES} value={range} onChange={setRange} format={(r) => `${r}D`} />
             <Link href="/school" className="card flex items-center gap-2 !rounded-full px-4 py-2 text-[13px] font-medium text-secondary transition hover:text-primary"><BookOpen size={16} /> School</Link>
             <Link href="/coach" className="card flex items-center gap-2 !rounded-full px-4 py-2 text-[13px] font-medium text-secondary transition hover:text-primary"><Brain size={16} /> Coach</Link>
+            <Link href="/nutrition" className="card flex items-center gap-2 !rounded-full px-4 py-2 text-[13px] font-medium text-secondary transition hover:text-primary"><BowlFood size={16} /> Nutrition</Link>
             <SettingsMenu />
             {demo ? (
               <Link
