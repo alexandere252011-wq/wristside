@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeft, Brain, PaperPlaneRight, Check } from "@phosphor-icons/react";
-import Link from "next/link";
+import { Brain, PaperPlaneRight, Check } from "@phosphor-icons/react";
 import AppNavigation from "./app-navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { DashboardData } from "@/lib/types";
@@ -130,10 +129,9 @@ export default function CoachDashboard() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-7 px-4 py-8 sm:px-6 md:py-12">
+    <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-4 py-5 sm:px-6 md:py-8">
+      <AppNavigation active="coach" />
       <header className="space-y-3">
-        <Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary"><ArrowLeft size={14} /> Back to health dashboard</Link>
-        <Link href="/nutrition" className="ml-4 text-xs font-medium text-good">Open Nutrition</Link>
         <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase"><span className="text-good">Wristside</span> · LIFE OS COACH</p>
         <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">Your coach</h1>
         <p className="max-w-2xl text-sm leading-relaxed text-secondary">A real AI conversation connected to the information your dashboard can access. Ask about your routine, school workload, sleep, activity, training, or what you ate.</p>
