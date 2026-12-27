@@ -8,6 +8,8 @@ export type HealthSession = {
   expiresAt?: number;
   /** CSRF state for the in-flight OAuth handshake. */
   oauthState?: string;
+  /** Exact origin used to start OAuth; previews and production have different hosts. */
+  oauthRedirectUri?: string;
 };
 
 function sessionOptions(): SessionOptions {
