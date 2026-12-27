@@ -99,11 +99,11 @@ Current app data (may be incomplete): ${context}`;
       if (item.type !== "function_call" || typeof item.arguments !== "string") continue;
       let args: Record<string, unknown>;
       try { args = JSON.parse(item.arguments); } catch { continue; }
-      if (item.name === "propose_school_task" && typeof args.title === "string" && args.title.trim() && args.title.length <= 120 && typeof args.dueDate === "string" && /^$|^\\d{4}-\\d{2}-\\d{2}$/.test(args.dueDate)) {
+      if (item.name === "propose_school_task" && typeof args.title === "string" && args.title.trim() && args.title.length <= 120 && typeof args.dueDate === "string" && /^$|^\d{4}-\d{2}-\d{2}$/.test(args.dueDate)) {
         proposal = { type: "school_task", title: args.title.trim(), dueDate: args.dueDate };
         break;
       }
-      if (item.name === "propose_food_note" && typeof args.note === "string" && args.note.trim() && args.note.length <= 500 && typeof args.date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(args.date) && ["Breakfast", "Lunch", "Dinner", "Snack", "Meal"].includes(String(args.meal))) {
+      if (item.name === "propose_food_note" && typeof args.note === "string" && args.note.trim() && args.note.length <= 500 && typeof args.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.date) && ["Breakfast", "Lunch", "Dinner", "Snack", "Meal"].includes(String(args.meal))) {
         proposal = { type: "food_note", note: args.note.trim(), date: args.date, meal: String(args.meal) };
         break;
       }
