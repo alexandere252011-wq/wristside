@@ -9,4 +9,5 @@ export async function loadFood(): Promise<Food[]> {
 export async function saveFood(entries: Food[]) {
   const r = await fetch("/api/food-journal", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries: entries.slice(-2000) }) });
   if (!r.ok) throw new Error("Could not save your food log");
+  window.dispatchEvent(new Event("ws-food"));
 }
