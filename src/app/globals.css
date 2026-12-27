@@ -2,18 +2,18 @@
 
 :root {
   color-scheme: dark;
-  --bg: #090d0c;
-  --surface: #111816;
-  --surface-2: #17211d;
+  --bg: #080c14;
+  --surface: #101828;
+  --surface-2: #17223a;
   --line: rgb(207 229 216 / 0.09);
   --text-primary: #edf5ef;
   --text-secondary: #a0b1a7;
   --text-muted: #71847a;
-  --ink: #c8f36a;
-  --ink-contrast: #15200e;
-  --good: #b7e86b;
+  --ink: #7cb8ff;
+  --ink-contrast: #061830;
+  --good: #7cb8ff;
   --bad: #ff777c;
-  --move: #b7e86b;
+  --move: #7cb8ff;
   --heart: #ff8585;
   --zone: #e9b66b;
   --sleep: #8ab8ff;
@@ -45,8 +45,8 @@ html { min-height: 100%; background: var(--bg); }
 body {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 12% -8%, rgb(117 158 73 / 0.13), transparent 34rem),
-    radial-gradient(ellipse at 94% 8%, rgb(55 112 94 / 0.10), transparent 30rem),
+    radial-gradient(ellipse at 12% -8%, rgb(59 110 190 / 0.13), transparent 34rem),
+    radial-gradient(ellipse at 94% 8%, rgb(70 80 170 / 0.10), transparent 30rem),
     var(--bg);
   color: var(--text-primary);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
@@ -63,7 +63,7 @@ body::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-::selection { background: rgb(183 232 107 / 0.28); color: var(--text-primary); }
+::selection { background: rgb(124 184 255 / 0.28); color: var(--text-primary); }
 .tabular { font-variant-numeric: tabular-nums; }
 .card {
   background: linear-gradient(145deg, rgb(23 33 29 / 0.96), rgb(15 22 19 / 0.98));
@@ -98,8 +98,8 @@ hr { border-color: var(--line); }
 .ws-nav-link:hover { color: var(--text-primary); background: rgb(255 255 255 / 0.035); }
 .ws-nav-link[aria-current="page"] {
   color: var(--good);
-  background: rgb(183 232 107 / 0.09);
-  border-color: rgb(183 232 107 / 0.14);
+  background: rgb(124 184 255 / 0.09);
+  border-color: rgb(124 184 255 / 0.14);
 }
 .ws-mobile-nav {
   background: rgb(12 18 15 / 0.92);
@@ -111,8 +111,8 @@ hr { border-color: var(--line); }
 .ws-mobile-nav a[aria-current="page"] { color:var(--good); }
 .ws-brand-mark {
   display:grid; place-items:center; width:34px; height:34px; border-radius:12px;
-  color:var(--ink-contrast); background:linear-gradient(145deg,#d5f58a,#9fcf4f);
-  box-shadow:0 5px 22px rgb(183 232 107 / 0.18);
+  color:var(--ink-contrast); background:linear-gradient(145deg,#a9d4ff,#5b9cf5);
+  box-shadow:0 5px 22px rgb(124 184 255 / 0.18);
 }
 
 @keyframes shimmer { from { transform:translateX(-100%); } to { transform:translateX(100%); } }
