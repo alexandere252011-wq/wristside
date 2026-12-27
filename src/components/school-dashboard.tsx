@@ -7,7 +7,6 @@ import {
   CalendarBlank,
   CheckCircle,
   ClipboardText,
-  Clock,
   GraduationCap,
   Notebook,
   Plus,
@@ -144,12 +143,13 @@ export default function SchoolDashboard() {
     () => events.filter((event) => eventDayKey(event.start) === selectedDay),
     [events, selectedDay],
   );
-  const todaysClasses = useMemo(
-    () => selectedDayEvents.filter((event) => kind(event) === "class").sort((a, b) => a.start.localeCompare(b.start)),
-    [selectedDayEvents],
-  );
   const isWeekend = selectedDate.getDay() === 0 || selectedDate.getDay() === 6;
   const holiday = selectedDayEvents.some((event) => kind(event) === "off");
+  const noSchool = isWeekend || holiday;
+  const todaysClasses = useMemo(
+    () => noSchool ? [] : selectedDayEvents.filter((event) => kind(event) === "class").sort((a, b) => a.start.localeCompare(b.start)),
+    [selectedDayEvents, noSchool],
+  );
   const allPriorities = useMemo(
     () => events.filter((event) => eventDayKey(event.start) >= todayKey && (kind(event) === "exam" || kind(event) === "homework")).sort((a, b) => a.start.localeCompare(b.start)),
     [events, todayKey],
