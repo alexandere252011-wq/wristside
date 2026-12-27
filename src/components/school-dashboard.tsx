@@ -16,6 +16,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import Link from "next/link";
+import AppNavigation from "./app-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 type SchoolEvent = {
@@ -262,7 +263,7 @@ export default function SchoolDashboard() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-7 px-4 py-8 sm:px-6 md:py-12">
+    <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-7 px-4 py-8 sm:px-6 md:py-12">\n      <AppNavigation active="school" />
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="space-y-3">
           <Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary">
