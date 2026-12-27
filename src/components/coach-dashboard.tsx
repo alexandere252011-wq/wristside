@@ -75,7 +75,8 @@ export default function CoachDashboard() {
     event.preventDefault();
     const text = draft.trim();
     if (!text || sending) return;
-    const next: Message[] = [...messages, { role: "user", content: text }].slice(-14);
+    const userMessage: Message = { role: "user", content: text };
+    const next: Message[] = [...messages, userMessage].slice(-14);
     setMessages(next);
     setDraft("");
     setSending(true);
