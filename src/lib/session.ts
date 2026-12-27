@@ -2,12 +2,16 @@ import { getIronSession, type SessionOptions } from "iron-session";
 import { cookies } from "next/headers";
 
 export type HealthSession = {
+  // Google Health credentials
   accessToken?: string;
   refreshToken?: string;
-  /** Epoch ms when the access token expires. */
   expiresAt?: number;
-  /** CSRF state for the in-flight OAuth handshake. */
   oauthState?: string;
+  // Google Drive app-data credentials, separate from Health scopes
+  driveAccessToken?: string;
+  driveRefreshToken?: string;
+  driveExpiresAt?: number;
+  driveOauthState?: string;
 };
 
 function sessionOptions(): SessionOptions {
@@ -22,7 +26,6 @@ function sessionOptions(): SessionOptions {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
-      // Refresh tokens are long-lived; keep the cookie for 90 days.
       maxAge: 60 * 60 * 24 * 90,
     },
   };
@@ -32,7 +35,6 @@ export async function getSession() {
   return getIronSession<HealthSession>(await cookies(), sessionOptions());
 }
 
-/** Public showcase deployments: sample data only, sign-in disabled. */
 export function isDemoOnly() {
   return process.env.DEMO_ONLY === "1" || process.env.DEMO_ONLY === "true";
 }
