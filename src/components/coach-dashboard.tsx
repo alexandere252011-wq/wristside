@@ -75,7 +75,7 @@ export default function CoachDashboard() {
     event.preventDefault();
     const text = draft.trim();
     if (!text || sending) return;
-    const next = [...messages, { role: "user" as const, content: text }].slice(-14);
+    const next: Message[] = [...messages, { role: "user", content: text }].slice(-14);
     setMessages(next);
     setDraft("");
     setSending(true);
@@ -86,9 +86,9 @@ export default function CoachDashboard() {
       const response = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: next, context: appContext }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Coach could not respond");
-      if (body.answer) setMessages((current) => [...current, { role: "assistant", content: body.answer }].slice(-14));
+      if (body.answer) setMessages((current) => [...current, { role: "assistant" as const, content: body.answer }].slice(-14));
       if (body.proposal) setProposal(body.proposal);
-      if (!body.answer && !body.proposal) setMessages((current) => [...current, { role: "assistant", content: "I couldn't form a response that time. Try asking another way." }].slice(-14));
+      if (!body.answer && !body.proposal) setMessages((current) => [...current, { role: "assistant" as const, content: "I couldn't form a response that time. Try asking another way." }].slice(-14));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally { setSending(false); }
@@ -107,7 +107,7 @@ export default function CoachDashboard() {
         tasks.unshift({ id: crypto.randomUUID(), title: proposal.title, dueDate: proposal.dueDate, done: false, createdAt: Date.now() });
         const saved = await fetch("/api/school-tasks", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tasks }) });
         if (!saved.ok) throw new Error("Could not save the school task");
-        setMessages((current) => [...current, { role: "assistant", content: "Added to your school to-do list." }].slice(-14));
+        setMessages((current) => [...current, { role: "assistant" as const, content: "Added to your school to-do list." }].slice(-14));
       } else {
         const currentResponse = await fetch("/api/food-journal", { cache: "no-store" });
         const currentBody = await currentResponse.json();
@@ -117,7 +117,7 @@ export default function CoachDashboard() {
         const saved = await fetch("/api/food-journal", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries }) });
         if (!saved.ok) throw new Error("Could not save the food note");
         setFood(entries);
-        setMessages((current) => [...current, { role: "assistant", content: "Saved that in your food journal." }].slice(-14));
+        setMessages((current) => [...current, { role: "assistant" as const, content: "Saved that in your food journal." }].slice(-14));
       }
       setProposal(null);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save that change"); }
