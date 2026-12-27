@@ -175,25 +175,29 @@ export default function NutritionDashboard() {
   async function deleteMeal(id: string) {
     const next = entries.filter((entry) => entry.id !== id);
     setError("");
-    const response = await fetch("/api/nutrition", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ entries: next }),
-    });
-    if (response.ok) {
-      setEntries(next);
-      setStatus("Changes synced");
-    } else {
-      const body = await response.json().catch(() => ({}));
-      setError(body.error || "Could not delete that meal");
+    try {
+      const response = await fetch("/api/nutrition", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entries: next }),
+      });
+      if (response.ok) {
+        setEntries(next);
+        setStatus("Changes synced");
+      } else {
+        const body = await response.json().catch(() => ({}));
+        setError(body.error || "Could not delete that meal");
+      }
+    } catch {
+      setError("Could not reach private nutrition storage");
     }
   }
 
   const macroCards = [
-    { label: "Calories", value: fmt(totals.caloriesKcal), unit: "kcal", color: "text-primary", fill: "bg-primary" },
-    { label: "Protein", value: fmt(totals.proteinG, 1), unit: "g", color: "text-good", fill: "bg-good" },
-    { label: "Carbs", value: fmt(totals.carbsG, 1), unit: "g", color: "text-sleep", fill: "bg-sleep" },
-    { label: "Fat", value: fmt(totals.fatG, 1), unit: "g", color: "text-zone", fill: "bg-zone" },
+    { label: "Calories", value: fmt(totals.caloriesKcal), unit: "kcal", color: "text-primary" },
+    { label: "Protein", value: fmt(totals.proteinG, 1), unit: "g", color: "text-good" },
+    { label: "Carbs", value: fmt(totals.carbsG, 1), unit: "g", color: "text-sleep" },
+    { label: "Fat", value: fmt(totals.fatG, 1), unit: "g", color: "text-zone" },
   ];
 
   return (
@@ -209,7 +213,7 @@ export default function NutritionDashboard() {
           <label className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-secondary">
             <ClockCounterClockwise size={15} />
             <span className="sr-only">Choose day</span>
-            <input type="date" value={selectedDate} onChange={(e) => { setSelectedDate(e.target.value); setAnalysis(null); }} className="bg-transparent text-sm text-primary outline-none" />
+            <input type="date" value={selectedDate} onChange={(e) => { setSelectedDate(e.target.value); setAnalysis(null); }} disabled={Boolean(analysis)} className="bg-transparent text-sm text-primary outline-none disabled:opacity-60" />
           </label>
         </div>
         <p className="text-[11px] text-muted">{status} · Separate Dad Nutrition journal</p>
@@ -218,7 +222,7 @@ export default function NutritionDashboard() {
       {error && <div role="alert" className="rounded-xl border border-bad/20 bg-bad/5 px-4 py-3 text-sm text-bad">{error}</div>}
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {macroCards.map((card) => <div key={card.label} className="card p-5 sm:p-6"><p className="text-xs font-medium text-muted">{card.label}</p><p className={"tabular mt-2 text-2xl font-semibold tracking-tight sm:text-3xl " + card.color}>{card.value}<span className="ml-1 text-xs font-normal text-muted">{card.unit}</span></p><div className="mt-4 h-1 overflow-hidden rounded-full bg-surface-2"><div className={"h-full w-2/3 rounded-full " + card.fill} /></div></div>)}
+        {macroCards.map((card) => <div key={card.label} className="card p-5 sm:p-6"><p className="text-xs font-medium text-muted">{card.label}</p><p className={"tabular mt-2 text-2xl font-semibold tracking-tight sm:text-3xl " + card.color}>{card.value}<span className="ml-1 text-xs font-normal text-muted">{card.unit}</span></p></div>)}
       </section>
 
       <section className="grid gap-4 lg:grid-cols-12">
@@ -226,7 +230,7 @@ export default function NutritionDashboard() {
           <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-good/10 text-good"><Sparkle size={20} /></span><div><h2 className="font-semibold">Add a meal with AI</h2><p className="text-xs text-muted">Describe portions and brands for a better estimate</p></div></div>
           <form onSubmit={analyzeMeal} className="mt-5 space-y-3">
             <div className="grid gap-2 sm:grid-cols-[150px_1fr]">
-              <select value={mealType} onChange={(e) => setMealType(e.target.value)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm">{MEALS.map((meal) => <option key={meal}>{meal}</option>)}</select>
+              <select value={mealType} onChange={(e) => { setMealType(e.target.value); setAnalysis(null); }} disabled={Boolean(analysis)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm disabled:opacity-60">{MEALS.map((meal) => <option key={meal}>{meal}</option>)}</select>
               <div className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-xs text-muted">Logging for {new Date(selectedDate + "T12:00:00").toLocaleDateString("en-CA", { month: "long", day: "numeric", year: "numeric" })}</div>
             </div>
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1500} rows={4} placeholder="Example: 150 g Barilla spaghetti, 180 g homemade beef Bolognese sauce, and a tablespoon of parmesan…" className="w-full resize-y rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm leading-relaxed outline-none placeholder:text-muted focus:border-good" />
