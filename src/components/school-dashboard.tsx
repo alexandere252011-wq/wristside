@@ -16,7 +16,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 type SchoolEvent = {
   uid: string;
@@ -83,6 +83,8 @@ export default function SchoolDashboard() {
   const [selectedDay, setSelectedDay] = useState(() => localDayKey(new Date()));
   const [tasks, setTasks] = useState<SchoolTask[]>([]);
   const [tasksLoaded, setTasksLoaded] = useState(false);
+  const [taskSyncStatus, setTaskSyncStatus] = useState<"loading" | "synced" | "offline">("loading");
+  const lastCloudTasks = useRef("");
   const [newTask, setNewTask] = useState("");
   const [dueDate, setDueDate] = useState(() => localDayKey(new Date()));
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -108,25 +110,96 @@ export default function SchoolDashboard() {
   }, [load]);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(TASKS_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) setTasks(parsed);
+    let active = true;
+    async function loadCloudTasks() {
+      let localTasks: SchoolTask[] = [];
+      try {
+        const saved = window.localStorage.getItem(TASKS_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) localTasks = parsed;
+        }
+      } catch {
+        // Ignore damaged or unavailable local browser storage.
       }
-    } catch {
-      // Ignore damaged or unavailable local browser storage.
+
+      try {
+        const response = await fetch("/api/school-tasks", { cache: "no-store" });
+        const body = await response.json();
+        if (!response.ok || !Array.isArray(body.tasks)) throw new Error("Cloud sync unavailable");
+        let cloudTasks = body.tasks as SchoolTask[];
+        // Move an existing browser checklist into private cloud storage once.
+        if (cloudTasks.length === 0 && localTasks.length > 0) {
+          const migrated = await fetch("/api/school-tasks", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ tasks: localTasks }),
+          });
+          if (!migrated.ok) throw new Error("Could not move your checklist to cloud storage");
+          cloudTasks = localTasks;
+        }
+        if (!active) return;
+        lastCloudTasks.current = JSON.stringify(cloudTasks);
+        setTasks(cloudTasks);
+        setTaskSyncStatus("synced");
+      } catch {
+        if (!active) return;
+        setTasks(localTasks);
+        setTaskSyncStatus("offline");
+      } finally {
+        if (active) setTasksLoaded(true);
+      }
     }
-    setTasksLoaded(true);
+    void loadCloudTasks();
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
     if (!tasksLoaded) return;
+    const snapshot = JSON.stringify(tasks);
     try {
-      window.localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+      window.localStorage.setItem(TASKS_KEY, snapshot);
     } catch {
-      // The list remains usable for this page session if storage is unavailable.
+      // Cloud sync remains the primary storage.
     }
+    if (snapshot === lastCloudTasks.current) return;
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/school-tasks", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tasks }),
+        });
+        if (!response.ok) throw new Error("Sync failed");
+        lastCloudTasks.current = snapshot;
+        setTaskSyncStatus("synced");
+      } catch {
+        setTaskSyncStatus("offline");
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [tasks, tasksLoaded, taskSyncStatus]);
+
+  useEffect(() => {
+    if (!tasksLoaded) return;
+    const timer = window.setInterval(async () => {
+      // Only apply another device's changes when this device has no pending edits.
+      if (JSON.stringify(tasks) !== lastCloudTasks.current) return;
+      try {
+        const response = await fetch("/api/school-tasks", { cache: "no-store" });
+        const body = await response.json();
+        if (!response.ok || !Array.isArray(body.tasks)) return;
+        const snapshot = JSON.stringify(body.tasks);
+        if (snapshot !== lastCloudTasks.current) {
+          lastCloudTasks.current = snapshot;
+          setTasks(body.tasks);
+        }
+        setTaskSyncStatus("synced");
+      } catch {
+        setTaskSyncStatus("offline");
+      }
+    }, 15000);
+    return () => window.clearInterval(timer);
   }, [tasks, tasksLoaded]);
 
   const todayKey = localDayKey(new Date());
@@ -319,7 +392,7 @@ export default function SchoolDashboard() {
                   <button type="button" onClick={() => setTasks((current) => current.filter((item) => item.id !== task.id))} className="grid size-9 place-items-center rounded-xl text-muted transition hover:bg-bad/10 hover:text-bad" aria-label={`Delete ${task.title}`}><Trash size={16} /></button>
                 </li>)}
               </ul> : <div className="mt-3 rounded-2xl border border-dashed border-line px-4 py-8 text-center"><GraduationCap size={25} className="mx-auto text-muted" /><p className="mt-2 text-sm font-medium">Your checklist is ready.</p><p className="mt-1 text-xs text-muted">Add your first task above and keep your schoolwork organized.</p></div>}
-              <p className="mt-4 text-[11px] text-muted">Your checklist is currently saved in this browser only. Cross-device syncing still needs the secure database connection.</p>
+              <p className="mt-4 text-[11px] text-muted">{taskSyncStatus === "loading" ? "Connecting your checklist…" : taskSyncStatus === "synced" ? "Synced with your Google account · available on your other signed-in devices" : "Offline · changes are saved on this device and will sync when reconnected."}</p>
             </div>
           </section>
 
