@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BookOpen, Brain, ForkKnife, House, SignOut, WarningCircle } from "@phosphor-icons/react";
+import { Pulse, BookOpen, Brain, ForkKnife, House, SignOut, WarningCircle } from "@phosphor-icons/react";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { average } from "@/lib/format";
 import { SettingsProvider } from "@/lib/settings";
 import type { DashboardData } from "@/lib/types";
 import { HeartTrend, NutritionTrend, SleepTrend, StepsTrend, ZoneTrend } from "./charts";
+import Morning from "./morning";
 import Nutrition from "./nutrition";
 import Footer from "./footer";
 import { Segmented, staggerParent } from "./primitives";
@@ -35,6 +36,13 @@ export default function Dashboard({ demo }: { demo: boolean }) {
   const [range, setRange] = useState<Range>(30);
   const [state, setState] = useState<State>({ status: "loading" });
   const router = useRouter();
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === "visible") setTick((t) => t + 1); };
+    const timer = window.setInterval(again, 300_000);
+    document.addEventListener("visibilitychange", again);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", again); };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,7 +62,7 @@ export default function Dashboard({ demo }: { demo: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [range, demo, router]);
+  }, [range, demo, router, tick]);
 
   const refreshing = state.status === "ready" && state.range !== range;
   const device = state.status === "ready" ? state.data.device : null;
@@ -66,12 +74,12 @@ export default function Dashboard({ demo }: { demo: boolean }) {
         <header className="flex flex-col gap-5 rounded-[26px] border border-line bg-surface/70 p-4 shadow-[0_18px_55px_-38px_rgba(0,0,0,.9)] backdrop-blur-xl md:px-5 md:py-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <Link href="/" className="flex items-center gap-3" aria-label="Wristside home">
-              <span className="ws-brand-mark"><Activity size={19} weight="bold" /></span>
+              <span className="ws-brand-mark"><Pulse size={19} weight="bold" /></span>
               <span className="text-[17px] font-semibold tracking-tight">wristside<span className="text-good">.</span></span>
             </Link>
             <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
               <Link href="/" aria-current="page" className="ws-nav-link"><House size={16} /> Home</Link>
-              <a href="#health" className="ws-nav-link"><Activity size={16} /> Health</a>
+              <a href="#health" className="ws-nav-link"><Pulse size={16} /> Health</a>
               <Link href="/nutrition" className="ws-nav-link"><ForkKnife size={16} /> Nutrition</Link>
               <Link href="/coach" className="ws-nav-link"><Brain size={16} /> Coach</Link>
               <Link href="/school" className="ws-nav-link"><BookOpen size={16} /> School</Link>
@@ -103,7 +111,7 @@ export default function Dashboard({ demo }: { demo: boolean }) {
         </header>
         <nav aria-label="Mobile navigation" className="ws-mobile-nav fixed inset-x-3 bottom-3 z-30 flex rounded-2xl px-2 py-1 md:hidden">
           <Link href="/" aria-current="page"><House size={19} /><span>Home</span></Link>
-          <a href="#health"><Activity size={19} /><span>Health</span></a>
+          <a href="#health"><Pulse size={19} /><span>Health</span></a>
           <Link href="/nutrition"><ForkKnife size={19} /><span>Nutrition</span></Link>
           <Link href="/coach"><Brain size={19} /><span>Coach</span></Link>
           <Link href="/school"><BookOpen size={19} /><span>School</span></Link>
@@ -153,6 +161,8 @@ function Content({ data }: { data: DashboardData }) {
           </ul>
         </details>
       )}
+
+      <Morning data={data} />
 
       <section id="health" aria-label="Today" className="grid scroll-mt-8 gap-4 lg:grid-cols-12">
         <div className="grid lg:col-span-5">

@@ -25,6 +25,7 @@ function safeMessages(value: string | null): Message[] {
 export default function CoachDashboard() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
+  const [photo, setPhoto] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -65,7 +66,7 @@ export default function CoachDashboard() {
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const text = draft.trim();
+    const text = draft.trim() || (photo ? "Log the food in this photo." : "");
     if (!text || sending) return;
     const next = [...messages, { role: "user" as const, content: text }].slice(-14);
     setMessages(next);
@@ -75,10 +76,11 @@ export default function CoachDashboard() {
     setProposal(null);
     try {
       const appContext = await context();
-      const response = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: next, context: appContext }) });
+      const response = await fetch("/api/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: next, context: appContext, image: photo }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Coach could not respond");
       if (body.answer) setMessages((current) => [...current, { role: "assistant" as const, content: body.answer }].slice(-14));
+      setPhoto("");
       if (body.proposal) setProposal(body.proposal);
       if (body.foods?.length) {
         const entries: Food[] = await loadFood();
@@ -146,7 +148,25 @@ export default function CoachDashboard() {
           {proposal && <div className="mr-auto w-full max-w-lg rounded-2xl border border-line p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Proposed change · review before saving</p>{proposal.type === "school_task" ? <><p className="mt-2 font-medium">{proposal.title}</p><p className="mt-1 text-xs text-secondary">{proposal.dueDate || "No due date"}</p></> : <><p className="mt-2 font-medium">{proposal.meal} · {proposal.date}</p><p className="mt-1 text-sm text-secondary">{proposal.note}</p></>}<div className="mt-3 flex gap-2"><button onClick={() => void saveProposal()} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-ink px-3 py-2 text-xs font-semibold text-ink-contrast disabled:opacity-50"><Check size={14} /> Confirm and save</button><button onClick={() => setProposal(null)} className="rounded-xl border border-line px-3 py-2 text-xs text-secondary">Cancel</button></div></div>}
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
         </div>
-        <form onSubmit={send} className="flex items-end gap-2 border-t border-line p-3 sm:p-4"><textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} maxLength={3000} placeholder="Ask your coach anything…" className="min-h-12 flex-1 resize-y rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm outline-none placeholder:text-muted focus:border-good" /><button type="submit" disabled={!draft.trim() || sending} aria-label="Send message" className="grid size-12 shrink-0 place-items-center rounded-xl bg-ink text-ink-contrast disabled:opacity-40"><PaperPlaneRight size={19} /></button></form>
+        <label className="mx-3 mt-3 flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-line p-3 text-sm text-secondary">
+          {photo ? <img src={photo} alt="Your food" className="size-14 rounded-lg object-cover" /> : null}
+          {photo ? "Photo ready. Add the brand or portion, then send." : "📷 Scan food: take or choose a photo"}
+          <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (!file) return;
+            try {
+              const img = await createImageBitmap(file);
+              const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
+              const canvas = document.createElement("canvas");
+              canvas.width = img.width * scale;
+              canvas.height = img.height * scale;
+              canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+              setPhoto(canvas.toDataURL("image/jpeg", 0.8));
+            } catch { setError("That photo format could not be read. Try a JPG."); }
+          }} />
+        </label>
+        <form onSubmit={send} className="flex items-end gap-2 border-t border-line p-3 sm:p-4"><textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} maxLength={3000} placeholder="Ask your coach anything…" className="min-h-12 flex-1 resize-y rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm outline-none placeholder:text-muted focus:border-good" /><button type="submit" disabled={(!draft.trim() && !photo) || sending} aria-label="Send message" className="grid size-12 shrink-0 place-items-center rounded-xl bg-ink text-ink-contrast disabled:opacity-40"><PaperPlaneRight size={19} /></button></form>
       </section>
 
       <p className="text-xs leading-relaxed text-muted">Your chat history stays in this browser. The coach receives the latest health, Studyo, task and nutrition information when you send a message. It cannot edit Studyo’s original feed; approved personal tasks and meals are saved to your private Google account storage.</p>
