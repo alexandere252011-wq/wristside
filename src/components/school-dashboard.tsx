@@ -7,11 +7,15 @@ import {
   CalendarBlank,
   CheckCircle,
   ClipboardText,
+  Clock,
+  GraduationCap,
   Notebook,
+  Plus,
+  Trash,
   WarningCircle,
 } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 type SchoolEvent = {
   uid: string;
@@ -22,19 +26,32 @@ type SchoolEvent = {
   location?: string;
   description?: string;
 };
+type SchoolTask = {
+  id: string;
+  title: string;
+  dueDate: string;
+  done: boolean;
+  createdAt: number;
+};
 type LoadState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; events: SchoolEvent[]; updatedAt: string };
 
+const TASKS_KEY = "wristside-school-tasks-v1";
+
 function localDayKey(value: Date) {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+}
+function dateFromKey(key: string) {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year, month - 1, day);
 }
 function eventDayKey(value: string) {
   return localDayKey(new Date(value));
 }
-function formatDay(value: string, options: Intl.DateTimeFormatOptions = { weekday: "long", month: "long", day: "numeric" }) {
-  return new Date(value).toLocaleDateString(undefined, options);
+function formatDay(value: Date, options: Intl.DateTimeFormatOptions = { weekday: "long", month: "long", day: "numeric" }) {
+  return value.toLocaleDateString(undefined, options);
 }
 function formatTime(event: SchoolEvent) {
   if (event.allDay) return "All day";
@@ -43,8 +60,9 @@ function formatTime(event: SchoolEvent) {
   const end = new Date(event.end).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   return `${start} – ${end}`;
 }
-function kind(event: SchoolEvent): "exam" | "homework" | "class" {
+function kind(event: SchoolEvent): "exam" | "homework" | "class" | "off" {
   const text = `${event.title} ${event.description ?? ""}`.toLowerCase();
+  if (/(congé|conge|holiday|no school|pedagogical day|journée pédagogique|journee pedagogique|vacances|school closed|fermé|ferme)/i.test(text)) return "off";
   if (/(exam|test|quiz|midterm|final|examen|contrôle|controle|évaluation|evaluation|épreuve|epreuve)/i.test(text)) return "exam";
   if (/(homework|assignment|due|deadline|devoir|travail à remettre|travail a remettre|remise|projet|lecture|étude|etude)/i.test(text)) return "homework";
   return "class";
@@ -53,14 +71,20 @@ function dayLabel(value: string) {
   const today = localDayKey(new Date());
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
-  if (eventDayKey(value) === today) return "Today";
-  if (eventDayKey(value) === localDayKey(tomorrow)) return "Tomorrow";
-  return formatDay(value, { weekday: "short", month: "short", day: "numeric" });
+  if (value === today) return "Today";
+  if (value === localDayKey(tomorrow)) return "Tomorrow";
+  return formatDay(dateFromKey(value), { weekday: "short", month: "short", day: "numeric" });
 }
 
 export default function SchoolDashboard() {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedDay, setSelectedDay] = useState(() => localDayKey(new Date()));
+  const [tasks, setTasks] = useState<SchoolTask[]>([]);
+  const [tasksLoaded, setTasksLoaded] = useState(false);
+  const [newTask, setNewTask] = useState("");
+  const [dueDate, setDueDate] = useState("");
+
   const load = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
     try {
@@ -81,14 +105,53 @@ export default function SchoolDashboard() {
     return () => window.clearInterval(timer);
   }, [load]);
 
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(TASKS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setTasks(parsed);
+      }
+    } catch {
+      // Ignore damaged or unavailable local browser storage.
+    }
+    setTasksLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!tasksLoaded) return;
+    try {
+      window.localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+    } catch {
+      // The list remains usable for this page session if storage is unavailable.
+    }
+  }, [tasks, tasksLoaded]);
+
   const todayKey = localDayKey(new Date());
   const events = state.status === "ready" ? state.events : [];
-  const todaysClasses = useMemo(
-    () => events.filter((event) => eventDayKey(event.start) === todayKey && kind(event) === "class").sort((a, b) => a.start.localeCompare(b.start)),
-    [events, todayKey],
+  const weekDays = useMemo(() => {
+    const today = new Date();
+    const monday = new Date(today);
+    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, index) => {
+      const day = new Date(monday);
+      day.setDate(monday.getDate() + index);
+      return day;
+    });
+  }, []);
+  const selectedDate = dateFromKey(selectedDay);
+  const selectedDayEvents = useMemo(
+    () => events.filter((event) => eventDayKey(event.start) === selectedDay),
+    [events, selectedDay],
   );
+  const todaysClasses = useMemo(
+    () => selectedDayEvents.filter((event) => kind(event) === "class").sort((a, b) => a.start.localeCompare(b.start)),
+    [selectedDayEvents],
+  );
+  const isWeekend = selectedDate.getDay() === 0 || selectedDate.getDay() === 6;
+  const holiday = selectedDayEvents.some((event) => kind(event) === "off");
   const allPriorities = useMemo(
-    () => events.filter((event) => eventDayKey(event.start) >= todayKey && kind(event) !== "class").sort((a, b) => a.start.localeCompare(b.start)),
+    () => events.filter((event) => eventDayKey(event.start) >= todayKey && (kind(event) === "exam" || kind(event) === "homework")).sort((a, b) => a.start.localeCompare(b.start)),
     [events, todayKey],
   );
   const priorities = allPriorities.slice(0, 8);
@@ -98,20 +161,31 @@ export default function SchoolDashboard() {
   );
   const examCount = allPriorities.filter((event) => kind(event) === "exam").length;
   const homeworkCount = allPriorities.filter((event) => kind(event) === "homework").length;
+  const completedTasks = tasks.filter((task) => task.done).length;
+  const pendingTasks = tasks.filter((task) => !task.done);
+
+  function addTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = newTask.trim();
+    if (!title) return;
+    setTasks((current) => [{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, title, dueDate, done: false, createdAt: Date.now() }, ...current]);
+    setNewTask("");
+    setDueDate("");
+  }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-8 px-4 py-8 sm:px-6 md:py-12">
+    <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-7 px-4 py-8 sm:px-6 md:py-12">
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="space-y-3">
           <Link href="/" className="inline-flex items-center gap-2 text-xs font-medium text-muted transition hover:text-primary">
             <ArrowLeft size={14} /> Back to health dashboard
           </Link>
-          <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase"><span className="text-sleep">Wristside</span> · SCHOOL</p>
-          <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">Your school day.</h1>
-          <p className="text-sm text-secondary">A clear view of classes, deadlines, and what’s coming next.</p>
+          <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase"><span className="text-sleep">Wristside</span> · STUDENT PLANNER</p>
+          <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">School planner</h1>
+          <p className="text-sm text-secondary">Your timetable, deadlines, and personal school checklist.</p>
         </div>
         <button type="button" onClick={() => void load(true)} disabled={refreshing || state.status === "loading"} className="card flex items-center gap-2 !rounded-full px-4 py-2.5 text-sm font-medium text-secondary transition hover:text-primary disabled:opacity-50">
-          <ArrowClockwise size={16} className={refreshing ? "animate-spin" : ""} /> Refresh
+          <ArrowClockwise size={16} className={refreshing ? "animate-spin" : ""} /> Sync Studyo
         </button>
       </header>
 
@@ -125,10 +199,10 @@ export default function SchoolDashboard() {
 
       {state.status === "ready" && (
         <>
-          <section className="grid gap-4 sm:grid-cols-3">
+          <section className="grid gap-3 sm:grid-cols-3">
             <div className="card flex items-center gap-4 p-5">
               <span className="grid size-11 place-items-center rounded-2xl bg-sleep/10 text-sleep"><BookOpen size={21} /></span>
-              <div><p className="text-2xl font-semibold tabular">{todaysClasses.length}</p><p className="text-xs text-muted">Classes today</p></div>
+              <div><p className="text-2xl font-semibold tabular">{todaysClasses.length}</p><p className="text-xs text-muted">{selectedDay === todayKey ? "Classes today" : "Classes selected"}</p></div>
             </div>
             <div className="card flex items-center gap-4 p-5">
               <span className="grid size-11 place-items-center rounded-2xl bg-bad/10 text-bad"><ClipboardText size={21} /></span>
@@ -140,10 +214,29 @@ export default function SchoolDashboard() {
             </div>
           </section>
 
-          <section className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+          <section className="card p-5 sm:p-7">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-sleep">Weekly timetable</p><h2 className="mt-1 text-xl font-semibold tracking-tight">Your week at school</h2><p className="mt-1 text-xs text-muted">Choose a day to see your schedule.</p></div>
+              <span className="text-xs text-muted">{formatDay(new Date(), { month: "long", year: "numeric" })}</span>
+            </div>
+            <div className="mt-5 grid grid-cols-7 gap-2">
+              {weekDays.map((day) => {
+                const key = localDayKey(day);
+                const active = key === selectedDay;
+                const count = events.filter((event) => eventDayKey(event.start) === key && kind(event) === "class").length;
+                return <button key={key} type="button" onClick={() => setSelectedDay(key)} aria-pressed={active} className={`rounded-2xl border px-1 py-3 text-center transition ${active ? "border-sleep bg-sleep text-white shadow-sm" : "border-line bg-surface-2 text-secondary hover:border-sleep/50"}`}>
+                  <span className="block text-[10px] font-semibold uppercase tracking-wide">{day.toLocaleDateString(undefined, { weekday: "short" })}</span>
+                  <span className="mt-1 block text-lg font-semibold tabular">{day.getDate()}</span>
+                  <span className={`mt-1 block text-[9px] ${active ? "text-white/75" : "text-muted"}`}>{count} {count === 1 ? "class" : "classes"}</span>
+                </button>;
+              })}
+            </div>
+          </section>
+
+          <section className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
             <div className="card overflow-hidden">
               <div className="flex items-center justify-between border-b border-line px-5 py-5 sm:px-7">
-                <div><p className="text-xs font-medium uppercase tracking-[0.12em] text-sleep">Daily schedule</p><h2 className="mt-1 text-xl font-semibold tracking-tight">Classes today</h2><p className="mt-1 text-xs text-muted">{formatDay(new Date().toISOString())}</p></div>
+                <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-sleep">Daily timetable</p><h2 className="mt-1 text-xl font-semibold tracking-tight">{selectedDay === todayKey ? "Today's classes" : formatDay(selectedDate, { weekday: "long" })}</h2><p className="mt-1 text-xs text-muted">{formatDay(selectedDate)}</p></div>
                 <CalendarBlank size={22} className="text-muted" />
               </div>
               {todaysClasses.length ? (
@@ -151,36 +244,66 @@ export default function SchoolDashboard() {
                   {todaysClasses.map((event, index) => (
                     <article key={event.uid} className="flex gap-4 py-4">
                       <div className="w-20 shrink-0 pt-0.5"><p className="text-sm font-semibold tabular">{formatTime(event).split(" – ")[0]}</p><p className="mt-1 text-[11px] text-muted">{event.end ? new Date(event.end).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : " "}</p></div>
-                      <div className="relative min-w-0 flex-1 border-l-2 border-sleep/30 pl-4"><p className="font-medium">{event.title}</p>{event.location && <p className="mt-1 text-xs text-muted">{event.location}</p>}{event.description && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-secondary">{event.description}</p>}</div>
+                      <div className="relative min-w-0 flex-1 border-l-2 border-sleep/40 pl-4"><p className="font-medium">{event.title}</p>{event.location && <p className="mt-1 text-xs text-muted">{event.location}</p>}{event.description && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-secondary">{event.description}</p>}</div>
                       <span className="pt-0.5 text-xs text-muted">{String(index + 1).padStart(2, "0")}</span>
                     </article>
                   ))}
                 </div>
-              ) : <div className="px-5 py-10 text-sm text-secondary sm:px-7"><CheckCircle size={22} className="mb-3 text-good" /><p className="font-medium text-primary">No classes listed for today.</p><p className="mt-1 text-xs text-muted">If today is a day off, enjoy it. Studyo events will show here when they’re in your calendar.</p></div>}
+              ) : (
+                <div className="px-5 py-10 text-center sm:px-7">
+                  <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-good/10 text-good"><CheckCircle size={24} /></span>
+                  <p className="mt-3 text-2xl font-semibold tabular">0 classes</p>
+                  <p className="mt-1 font-medium text-primary">{isWeekend || holiday ? "No school today" : "No classes scheduled"}</p>
+                  <p className="mt-1 text-xs text-muted">{isWeekend ? "It's the weekend. Enjoy the break." : holiday ? "Your calendar marks this as a day off." : "There are no classes listed in Studyo for this day."}</p>
+                </div>
+              )}
             </div>
 
             <div className="card overflow-hidden">
-              <div className="border-b border-line px-5 py-5 sm:px-7"><p className="text-xs font-medium uppercase tracking-[0.12em] text-zone">Your focus list</p><h2 className="mt-1 text-xl font-semibold tracking-tight">What to do</h2><p className="mt-1 text-xs text-muted">Upcoming work detected in Studyo</p></div>
+              <div className="border-b border-line px-5 py-5 sm:px-7"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-zone">Upcoming schoolwork</p><h2 className="mt-1 text-xl font-semibold tracking-tight">Tests & assignments</h2><p className="mt-1 text-xs text-muted">Pulled from your Studyo calendar</p></div>
               <div className="px-5 sm:px-7">
                 {priorities.length ? <div className="divide-y divide-line">
                   {priorities.map((event) => {
                     const exam = kind(event) === "exam";
                     return <article key={event.uid} className="flex gap-3 py-4">
                       <span className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl ${exam ? "bg-bad/10 text-bad" : "bg-zone/10 text-zone"}`}>{exam ? <ClipboardText size={17} /> : <Notebook size={17} />}</span>
-                      <div className="min-w-0 flex-1"><p className="text-sm font-medium leading-snug">{event.title}</p><p className="mt-1 text-xs text-muted">{exam ? "Exam / test" : "Homework / assignment"} · {dayLabel(event.start)}</p>{event.description && <p className="mt-1 line-clamp-2 text-xs text-secondary">{event.description}</p>}</div>
+                      <div className="min-w-0 flex-1"><p className="text-sm font-medium leading-snug">{event.title}</p><p className="mt-1 text-xs text-muted">{exam ? "Exam / test" : "Homework / assignment"} · {dayLabel(eventDayKey(event.start))}</p>{event.description && <p className="mt-1 line-clamp-2 text-xs text-secondary">{event.description}</p>}</div>
                     </article>;
                   })}
-                </div> : <div className="py-10 text-sm text-secondary"><CheckCircle size={22} className="mb-3 text-good" /><p className="font-medium text-primary">Nothing flagged as due soon.</p><p className="mt-1 text-xs text-muted">When Studyo includes an exam or assignment in its feed, it’ll appear here.</p></div>}
+                </div> : <div className="py-9 text-sm text-secondary"><CheckCircle size={22} className="mb-3 text-good" /><p className="font-medium text-primary">No upcoming tests or assignments found.</p><p className="mt-1 text-xs text-muted">Anything Studyo exports will show up here.</p></div>}
               </div>
             </div>
           </section>
 
           <section className="card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5 sm:px-7"><div><p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Coming up</p><h2 className="mt-1 text-xl font-semibold tracking-tight">Next on your calendar</h2></div><span className="text-xs text-muted">Next 10 events</span></div>
-            {nextEvents.length ? <div className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">{nextEvents.map((event) => <article key={event.uid} className="bg-surface p-5"><p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{dayLabel(event.start)} · {formatTime(event)}</p><p className="mt-2 font-medium">{event.title}</p>{event.location && <p className="mt-1 text-xs text-muted">{event.location}</p>}<span className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-[10px] font-medium ${kind(event) === "exam" ? "bg-bad/10 text-bad" : kind(event) === "homework" ? "bg-zone/10 text-zone" : "bg-sleep/10 text-sleep"}`}>{kind(event) === "exam" ? "Exam / test" : kind(event) === "homework" ? "Assignment" : "Class / event"}</span></article>)}</div> : <p className="px-5 py-8 text-sm text-secondary">No upcoming events in the Studyo feed.</p>}
-            <p className="border-t border-line px-5 py-3 text-[11px] text-muted sm:px-7">Synced from Studyo · updated {new Date(state.updatedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · refreshes every 5 minutes</p>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5 sm:px-7">
+              <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-good">Personal checklist</p><h2 className="mt-1 text-xl font-semibold tracking-tight">My school to-do list</h2><p className="mt-1 text-xs text-muted">Add your own homework, revision, and reminders.</p></div>
+              <div className="text-right"><p className="text-xl font-semibold tabular">{completedTasks}/{tasks.length}</p><p className="text-[11px] text-muted">completed</p></div>
+            </div>
+            <div className="p-5 sm:p-7">
+              <form onSubmit={addTask} className="grid gap-2 sm:grid-cols-[1fr_170px_auto]">
+                <input value={newTask} onChange={(event) => setNewTask(event.target.value)} placeholder="e.g. Review chapter 3 for science" maxLength={120} className="min-w-0 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm outline-none transition placeholder:text-muted focus:border-sleep" aria-label="New school task" />
+                <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm text-secondary outline-none focus:border-sleep" aria-label="Task due date" />
+                <button type="submit" disabled={!newTask.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-ink-contrast transition hover:opacity-85 disabled:opacity-40"><Plus size={17} /> Add task</button>
+              </form>
+              <div className="mt-5 flex items-center justify-between gap-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Your tasks</p><p className="text-xs text-muted">{pendingTasks.length} remaining</p></div>
+              {tasks.length ? <ul className="mt-2 divide-y divide-line">
+                {[...tasks].sort((a, b) => Number(a.done) - Number(b.done) || (a.dueDate || "9999").localeCompare(b.dueDate || "9999") || b.createdAt - a.createdAt).map((task) => <li key={task.id} className="flex items-center gap-3 py-3">
+                  <input type="checkbox" checked={task.done} onChange={(event) => setTasks((current) => current.map((item) => item.id === task.id ? { ...item, done: event.target.checked } : item))} className="size-4 accent-current" aria-label={`Mark ${task.title} as ${task.done ? "not done" : "done"}`} />
+                  <span className={`min-w-0 flex-1 text-sm ${task.done ? "text-muted line-through" : "text-primary"}`}>{task.title}<span className="mt-0.5 block text-[11px] text-muted">{task.dueDate ? `Due ${new Date(`${task.dueDate}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "No due date"}</span></span>
+                  <button type="button" onClick={() => setTasks((current) => current.filter((item) => item.id !== task.id))} className="grid size-9 place-items-center rounded-xl text-muted transition hover:bg-bad/10 hover:text-bad" aria-label={`Delete ${task.title}`}><Trash size={16} /></button>
+                </li>)}
+              </ul> : <div className="mt-3 rounded-2xl border border-dashed border-line px-4 py-8 text-center"><GraduationCap size={25} className="mx-auto text-muted" /><p className="mt-2 text-sm font-medium">Your checklist is ready.</p><p className="mt-1 text-xs text-muted">Add your first task above and keep your schoolwork organized.</p></div>}
+              <p className="mt-4 text-[11px] text-muted">Your checklist is currently saved in this browser only. Cross-device syncing still needs the secure database connection.</p>
+            </div>
           </section>
-          <p className="text-xs leading-relaxed text-muted">This page only displays information included in your Studyo calendar feed. Some homework or recurring classes may not appear if Studyo doesn’t export them.</p>
+
+          <section className="card overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-5 sm:px-7"><div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Calendar feed</p><h2 className="mt-1 text-xl font-semibold tracking-tight">Coming up</h2></div><span className="text-xs text-muted">Next 10 events</span></div>
+            {nextEvents.length ? <div className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">{nextEvents.map((event) => <article key={event.uid} className="bg-surface p-5"><p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{dayLabel(eventDayKey(event.start))} · {formatTime(event)}</p><p className="mt-2 font-medium">{event.title}</p>{event.location && <p className="mt-1 text-xs text-muted">{event.location}</p>}<span className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-[10px] font-medium ${kind(event) === "exam" ? "bg-bad/10 text-bad" : kind(event) === "homework" ? "bg-zone/10 text-zone" : kind(event) === "off" ? "bg-good/10 text-good" : "bg-sleep/10 text-sleep"}`}>{kind(event) === "exam" ? "Exam / test" : kind(event) === "homework" ? "Assignment" : kind(event) === "off" ? "Day off" : "Class / event"}</span></article>)}</div> : <p className="px-5 py-8 text-sm text-secondary">No upcoming events in the Studyo feed.</p>}
+            <p className="border-t border-line px-5 py-3 text-[11px] text-muted sm:px-7">Studyo synced {new Date(state.updatedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · automatic refresh every 5 minutes</p>
+          </section>
+          <p className="text-xs leading-relaxed text-muted">Only information included in your Studyo calendar feed appears here. Some homework or recurring classes may not appear if Studyo doesn’t export them.</p>
         </>
       )}
     </main>
