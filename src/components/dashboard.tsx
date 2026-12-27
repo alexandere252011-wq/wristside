@@ -10,7 +10,6 @@ import { SettingsProvider } from "@/lib/settings";
 import type { DashboardData } from "@/lib/types";
 import { HeartTrend, NutritionTrend, SleepTrend, StepsTrend, ZoneTrend } from "./charts";
 import Footer from "./footer";
-import AgendaCard from "./agenda-card";
 import { Segmented, staggerParent } from "./primitives";
 import SettingsMenu from "./settings-menu";
 import SleepCard from "./sleep-card";
@@ -114,7 +113,6 @@ export default function Dashboard({ demo }: { demo: boolean }) {
         )}
         {state.status === "ready" && (
           <>
-            {!demo && <AgendaCard />}
             <div className={`transition-opacity duration-300 ${refreshing ? "opacity-60" : ""}`}>
               <Content key={state.range} data={state.data} />
             </div>
