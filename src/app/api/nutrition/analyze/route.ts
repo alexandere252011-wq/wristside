@@ -79,8 +79,11 @@ export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return NextResponse.json({ error: "forbidden" }, { status: 403 });
 
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "AI nutrition analysis is not connected yet. Add OPENAI_API_KEY in Vercel settings." }, { status: 503 });
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+  if (!accountId || !apiToken) {
+    return NextResponse.json({ error: "AI meal analysis needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Vercel." }, { status: 503 });
+  }
 
   try {
     const body = await request.json();
@@ -93,73 +96,39 @@ export async function POST(request: NextRequest) {
     try { products = await searchProducts(description); } catch { products = []; }
 
     const instructions = [
-      "You estimate nutrition for an adult user's separate Dad Nutrition journal. This is not the teenager's personal health profile.",
-      "Analyze the meal description and return a practical estimate for the entire meal.",
-      "Break the meal into recognizable food items. Infer portions conservatively when the user gives no quantity and clearly mark those portions as estimates.",
-      "For branded packaged foods, use a supplied product candidate only when its product name and brand are a credible match to the description. Never invent a product match. If no credible match exists, use a generic food estimate and mark the source as estimated.",
-      "When using a product candidate, set productCode to its exact code. The server will calculate its nutrition from the database values per 100 g and the estimated grams.",
-      "For generic foods, return nutrition values for the whole item portion, not per 100 g. Use reasonable food-composition estimates. Do not claim laboratory precision.",
-      "Use grams for edible portion weight. If a volume or count is given, estimate grams and explain the portion in portionDescription.",
-      "Return only the requested structured fields. Keep the meal name short. Confidence is low, medium, or high.",
+      "Estimate nutrition for an adult user's separate Dad Nutrition journal. Do not treat it as the teenager's personal health profile.",
+      "Return ONLY valid JSON, with no markdown or commentary, matching this structure: {\"mealName\":string,\"items\":[{\"name\":string,\"portionDescription\":string,\"grams\":number,\"productCode\":string|null,\"caloriesKcal\":number,\"proteinG\":number,\"carbsG\":number,\"fatG\":number,\"confidence\":\"low\"|\"medium\"|\"high\"}]}",
+      "Analyze the entire meal and split it into recognizable food items. Estimate portions conservatively when quantity is missing and clearly mark those portions as estimates.",
+      "For branded packaged foods, use a supplied product candidate only when its name and brand credibly match. Never invent a product match. If none matches, use a generic estimate and set productCode to null.",
+      "For a matched product, use its exact code; the server calculates nutrition from database values per 100 g and estimated grams. For generic foods, return nutrition for the whole portion, not per 100 g.",
+      "Use grams for edible portion weight. Keep the meal name short. Include 1 to 12 items. Nutrition values and portions are estimates, not exact measurements.",
     ].join(" ");
 
-    const schema = {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        mealName: { type: "string" },
-        items: {
-          type: "array",
-          minItems: 1,
-          maxItems: 12,
-          items: {
-            type: "object",
-            additionalProperties: false,
-            properties: {
-              name: { type: "string" },
-              portionDescription: { type: "string" },
-              grams: { type: "number" },
-              productCode: { type: ["string", "null"] },
-              caloriesKcal: { type: "number" },
-              proteinG: { type: "number" },
-              carbsG: { type: "number" },
-              fatG: { type: "number" },
-              confidence: { type: "string", enum: ["low", "medium", "high"] },
-            },
-            required: ["name", "portionDescription", "grams", "productCode", "caloriesKcal", "proteinG", "carbsG", "fatG", "confidence"],
-          },
-        },
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/chat/completions`,
+      {
+        method: "POST",
+        headers: { Authorization: "Bearer " + apiToken, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash",
+          messages: [
+            { role: "system", content: instructions },
+            { role: "user", content: "Meal type: " + mealType + "\\nMeal description: " + description + "\\n\\nOnline branded product candidates (Open Food Facts; values are per 100 g):\\n" + JSON.stringify(products) },
+          ],
+          max_tokens: 1400,
+          temperature: 0.2,
+        }),
+        signal: AbortSignal.timeout(30000),
+        cache: "no-store",
       },
-      required: ["mealName", "items"],
-    };
-
-    const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-6.3-astra",
-        instructions,
-        input: [{
-          role: "user",
-          content: "Meal type: " + mealType + "\nMeal description: " + description + "\n\nOnline branded product candidates (Open Food Facts; values are per 100 g):\n" + JSON.stringify(products),
-        }],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "meal_nutrition_estimate",
-            strict: true,
-            schema,
-          },
-        },
-        max_output_tokens: 1400,
-        store: false,
-      }),
-      signal: AbortSignal.timeout(30000),
-      cache: "no-store",
-    });
+    );
     const result = await response.json();
-    if (!response.ok) return NextResponse.json({ error: result.error?.message || "The AI could not analyze this meal." }, { status: 502 });
-    const outputText = typeof result.output_text === "string" ? result.output_text : "";
+    if (!response.ok) return NextResponse.json({ error: result?.errors?.[0]?.message || result?.error?.message || "Cloudflare AI could not analyze this meal." }, { status: 502 });
+    const payload = result?.result ?? result;
+    const rawText = payload?.choices?.[0]?.message?.content;
+    const outputText = typeof rawText === "string"
+      ? rawText.replace(/^```(?:json)?\\s*/i, "").replace(/\\s*```$/, "").trim()
+      : "";
     if (!outputText) return NextResponse.json({ error: "The AI returned an empty nutrition estimate. Try adding more detail." }, { status: 502 });
 
     const parsed = JSON.parse(outputText);
