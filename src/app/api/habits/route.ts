@@ -111,7 +111,7 @@ export async function PUT(request: NextRequest) {
       }
       const completed = habit.completed
         .filter((date: unknown): date is string =>
-          typeof date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(date),
+          typeof date === "string" && /^\d{4}-\\d{2}-\\d{2}$/.test(date),
         )
         .slice(-120);
       habits.push({
