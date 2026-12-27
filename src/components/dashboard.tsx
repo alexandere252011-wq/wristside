@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Brain, SignOut, WarningCircle } from "@phosphor-icons/react";
+import { Activity, BookOpen, Brain, ForkKnife, House, SignOut, WarningCircle } from "@phosphor-icons/react";
 import { motion, MotionConfig, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -62,47 +62,52 @@ export default function Dashboard({ demo }: { demo: boolean }) {
   return (
     <SettingsProvider>
     <MotionConfig reducedMotion="user">
-      <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-8 px-4 py-8 sm:px-6 md:py-12">
-        <header className="flex flex-wrap items-end justify-between gap-6">
-          <div className="space-y-2">
-            <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase" suppressHydrationWarning>
-              <span className="text-primary">Wristside</span> ·{" "}
-              {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
-            </p>
-            <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl" suppressHydrationWarning>
-              {greeting()}
-            </h1>
-            <p className="flex items-center gap-2 text-sm text-secondary">
-              <span className={`pulse-dot relative inline-block size-1.5 rounded-full ${demo ? "text-zone" : "text-good"}`} style={{ background: "currentColor" }} />
-              {demo ? "Demo data · not your account" : (device ?? "Google Health")}
-            </p>
+      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-7 px-4 py-5 sm:px-6 md:gap-9 md:px-8 md:py-8">
+        <header className="flex flex-col gap-5 rounded-[26px] border border-line bg-surface/70 p-4 shadow-[0_18px_55px_-38px_rgba(0,0,0,.9)] backdrop-blur-xl md:px-5 md:py-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <Link href="/" className="flex items-center gap-3" aria-label="Wristside home">
+              <span className="ws-brand-mark"><Activity size={19} weight="bold" /></span>
+              <span className="text-[17px] font-semibold tracking-tight">wristside<span className="text-good">.</span></span>
+            </Link>
+            <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
+              <Link href="/" aria-current="page" className="ws-nav-link"><House size={16} /> Home</Link>
+              <a href="#health" className="ws-nav-link"><Activity size={16} /> Health</a>
+              <Link href="/nutrition" className="ws-nav-link"><ForkKnife size={16} /> Nutrition</Link>
+              <Link href="/coach" className="ws-nav-link"><Brain size={16} /> Coach</Link>
+              <Link href="/school" className="ws-nav-link"><BookOpen size={16} /> School</Link>
+            </nav>
+            <div className="flex items-center gap-2">
+              <SettingsMenu />
+              {demo ? (
+                <Link href="/" className="card !rounded-full px-3.5 py-2 text-xs font-medium text-secondary transition hover:text-primary">Exit demo</Link>
+              ) : (
+                <form action="/api/auth/logout" method="post">
+                  <button aria-label="Sign out" title="Sign out" className="card grid size-10 place-items-center !rounded-full text-secondary transition hover:text-primary active:scale-95"><SignOut size={16} /></button>
+                </form>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
+            <div className="space-y-1.5">
+              <p className="font-mono text-[10px] tracking-[0.16em] text-muted uppercase" suppressHydrationWarning>
+                {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+              </p>
+              <h1 className="text-3xl font-semibold tracking-[-0.045em] md:text-[38px]" suppressHydrationWarning>{greeting()}</h1>
+              <p className="flex items-center gap-2 text-xs text-secondary">
+                <span className={`pulse-dot relative inline-block size-1.5 rounded-full ${demo ? "text-zone" : "text-good"}`} style={{ background: "currentColor" }} />
+                {demo ? "Demo data · not your account" : (device ?? "Google Health")}
+              </p>
+            </div>
             <Segmented label="Date range" options={RANGES} value={range} onChange={setRange} format={(r) => `${r}D`} />
-            <Link href="/school" className="card flex items-center gap-2 !rounded-full px-4 py-2 text-[13px] font-medium text-secondary transition hover:text-primary"><BookOpen size={16} /> School</Link>
-            <Link href="/nutrition" className="card flex items-center gap-2 !rounded-full px-4 py-2 text-[13px] font-medium text-secondary transition hover:text-primary">Nutrition</Link>
-            <Link href="/coach" className="card flex items-center gap-2 !rounded-full px-4 py-2 text-[13px] font-medium text-secondary transition hover:text-primary"><Brain size={16} /> Coach</Link>
-            <SettingsMenu />
-            {demo ? (
-              <Link
-                href="/"
-                className="card !rounded-full px-4 py-2 text-[13px] font-medium text-secondary transition hover:text-primary active:scale-[0.97]"
-              >
-                Exit demo
-              </Link>
-            ) : (
-              <form action="/api/auth/logout" method="post">
-                <button
-                  aria-label="Sign out"
-                  title="Sign out"
-                  className="card grid size-10 place-items-center !rounded-full text-secondary transition hover:text-primary active:scale-95"
-                >
-                  <SignOut size={16} />
-                </button>
-              </form>
-            )}
           </div>
         </header>
+        <nav aria-label="Mobile navigation" className="ws-mobile-nav fixed inset-x-3 bottom-3 z-30 flex rounded-2xl px-2 py-1 md:hidden">
+          <Link href="/" aria-current="page"><House size={19} /><span>Home</span></Link>
+          <a href="#health"><Activity size={19} /><span>Health</span></a>
+          <Link href="/nutrition"><ForkKnife size={19} /><span>Nutrition</span></Link>
+          <Link href="/coach"><Brain size={19} /><span>Coach</span></Link>
+          <Link href="/school"><BookOpen size={19} /><span>School</span></Link>
+        </nav>
 
         {state.status === "loading" && <Skeleton />}
         {state.status === "error" && (
@@ -149,7 +154,7 @@ function Content({ data }: { data: DashboardData }) {
         </details>
       )}
 
-      <section aria-label="Today" className="grid gap-4 lg:grid-cols-12">
+      <section id="health" aria-label="Today" className="grid scroll-mt-8 gap-4 lg:grid-cols-12">
         <div className="grid lg:col-span-5">
           <TodayCard today={days[days.length - 1]} avgSteps={average(days.map((d) => d.steps))} />
         </div>
