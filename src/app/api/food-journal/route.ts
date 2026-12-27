@@ -59,7 +59,9 @@ export async function PUT(request: NextRequest) {
       if (typeof metadata.id !== "string" || !metadata.id) throw new Error("Google Drive returned an invalid file ID");
       id = metadata.id;
     }
-    const saved = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=media`, { method: "PATCH", headers: { Authorization: `Bearer ${auth.accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify(entries) });
+    if (typeof id !== "string" || !id) throw new Error("Google Drive returned an invalid file ID");
+    const fileId: string = id;
+    const saved = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media`, { method: "PATCH", headers: { Authorization: `Bearer ${auth.accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify(entries) });
     if (!saved.ok) throw new Error("Could not save the food journal");
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
