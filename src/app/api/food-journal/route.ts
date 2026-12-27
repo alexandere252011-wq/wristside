@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const FILE_NAME = "wristside-food-journal.json";
-type FoodNote = { id: string; date: string; meal: string; note: string; createdAt: number };
+type FoodNote = { id: string; date: string; meal: string; note: string; createdAt: number; kcal?: number; protein?: number; carbs?: number; fat?: number; water?: number };
 
 async function authorizedSession() {
   if (!isConfigured()) return { error: NextResponse.json({ error: "not_signed_in" }, { status: 401 }) };
@@ -43,11 +43,11 @@ export async function PUT(request: NextRequest) {
     const origin = request.headers.get("origin");
     if (origin && origin !== new URL(request.url).origin) return NextResponse.json({ error: "forbidden" }, { status: 403 });
     const body = await request.json();
-    if (!Array.isArray(body.entries) || body.entries.length > 200) return NextResponse.json({ error: "invalid_entries" }, { status: 400 });
+    if (!Array.isArray(body.entries) || body.entries.length > 2000) return NextResponse.json({ error: "invalid_entries" }, { status: 400 });
     const entries: FoodNote[] = [];
     for (const entry of body.entries) {
-      if (!entry || typeof entry.id !== "string" || typeof entry.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || typeof entry.meal !== "string" || !["Breakfast", "Lunch", "Dinner", "Snack", "Meal"].includes(entry.meal) || typeof entry.note !== "string" || !entry.note.trim() || entry.note.length > 500 || typeof entry.createdAt !== "number") return NextResponse.json({ error: "invalid_entry" }, { status: 400 });
-      entries.push({ id: entry.id.slice(0, 100), date: entry.date, meal: entry.meal, note: entry.note.trim(), createdAt: entry.createdAt });
+      if (!entry || typeof entry.id !== "string" || typeof entry.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || typeof entry.meal !== "string" || !["Breakfast", "Lunch", "Dinner", "Snack", "Meal", "Water"].includes(entry.meal) || typeof entry.note !== "string" || !entry.note.trim() || entry.note.length > 500 || typeof entry.createdAt !== "number") return NextResponse.json({ error: "invalid_entry" }, { status: 400 });
+      entries.push({ id: entry.id.slice(0, 100), date: entry.date, meal: entry.meal, note: entry.note.trim(), createdAt: entry.createdAt, ...Object.fromEntries(["kcal", "protein", "carbs", "fat", "water"].map((k) => [k, Math.max(0, Math.min(10000, Number(entry[k]) || 0))])) });
     }
     const auth = await authorizedSession();
     if ("error" in auth) return auth.error;
@@ -57,7 +57,7 @@ export async function PUT(request: NextRequest) {
       if (!created.ok) throw new Error("Could not create private food journal storage");
       const metadata = await created.json();
       if (typeof metadata.id !== "string" || !metadata.id) throw new Error("Google Drive returned an invalid file ID");
-      id = metadata.id;
+      id = metadata.id as string;
     }
     const saved = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=media`, { method: "PATCH", headers: { Authorization: `Bearer ${auth.accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify(entries) });
     if (!saved.ok) throw new Error("Could not save the food journal");

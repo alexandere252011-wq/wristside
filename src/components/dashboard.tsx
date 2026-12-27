@@ -9,6 +9,7 @@ import { average } from "@/lib/format";
 import { SettingsProvider } from "@/lib/settings";
 import type { DashboardData } from "@/lib/types";
 import { HeartTrend, NutritionTrend, SleepTrend, StepsTrend, ZoneTrend } from "./charts";
+import Nutrition from "./nutrition";
 import Footer from "./footer";
 import { Segmented, staggerParent } from "./primitives";
 import SettingsMenu from "./settings-menu";
@@ -167,6 +168,7 @@ function Content({ data }: { data: DashboardData }) {
           <SleepTrend sleep={sleep} />
           <HeartTrend days={days} />
           <ZoneTrend days={days} />
+          <Nutrition compact />
           <NutritionTrend nutrition={data.nutrition} days={days} />
           <Workouts workouts={workouts} />
         </div>
