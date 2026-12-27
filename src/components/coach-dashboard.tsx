@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Brain, PaperPlaneRight, Plus, Check, Utensils, Trash, BowlFood } from "@phosphor-icons/react";
+import { ArrowLeft, Brain, PaperPlaneRight, Plus, Check, Trash, BowlFood } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { DashboardData } from "@/lib/types";
@@ -169,7 +169,7 @@ export default function CoachDashboard() {
       </section>
 
       <section className="card p-5 sm:p-7">
-        <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-zone/10 text-zone"><Utensils size={20} /></span><div><h2 className="font-semibold">Food journal</h2><p className="text-xs text-muted">Simple meal notes, synced privately across signed-in devices</p></div></div>
+        <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-zone/10 text-zone"><BowlFood size={20} /></span><div><h2 className="font-semibold">Food journal</h2><p className="text-xs text-muted">Simple meal notes, synced privately across signed-in devices</p></div></div>
         <form onSubmit={addFood} className="mt-5 grid gap-2 sm:grid-cols-[130px_150px_1fr_auto]">
           <select value={foodMeal} onChange={(e) => setFoodMeal(e.target.value)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm"><option>Meal</option><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select>
           <input type="date" value={foodDate} onChange={(e) => setFoodDate(e.target.value)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm" />
