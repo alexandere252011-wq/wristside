@@ -2,6 +2,7 @@
 
 import { ArrowLeft, Brain, PaperPlaneRight, Check } from "@phosphor-icons/react";
 import Link from "next/link";
+import AppNavigation from "./app-navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { DashboardData } from "@/lib/types";
 import { loadFood, localDay, saveFood, type Food } from "@/lib/food";
