@@ -6,6 +6,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const FILE_NAME = "wristside-food-journal.json";
+async function googleDriveError(response: Response, fallback: string) {
+  let detail = "";
+  try {
+    const body = await response.clone().json();
+    detail = typeof body?.error?.message === "string" ? body.error.message : "";
+  } catch {}
+  return `${fallback} (Google Drive HTTP ${response.status}${detail ? `: ${detail}` : ""})`;
+}
 type FoodNote = { id: string; date: string; meal: string; note: string; createdAt: number; kcal?: number; protein?: number; carbs?: number; fat?: number; water?: number };
 
 async function authorizedSession() {
@@ -19,7 +27,7 @@ async function authorizedSession() {
 async function getFileId(token: string): Promise<string | null> {
   const query = new URLSearchParams({ spaces: "appDataFolder", q: `name='${FILE_NAME}' and trashed=false`, pageSize: "1", fields: "files(id)" });
   const response = await fetch(`https://www.googleapis.com/drive/v3/files?${query}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-  if (!response.ok) throw new Error("Private food journal storage could not be reached");
+  if (!response.ok) throw new Error(await googleDriveError(response, "Private food journal storage could not be reached"));
   const data = await response.json();
   return typeof data.files?.[0]?.id === "string" ? data.files[0].id : null;
 }
@@ -30,7 +38,7 @@ export async function GET() {
     const id = await getFileId(auth.accessToken);
     if (!id) return NextResponse.json({ entries: [] }, { headers: { "Cache-Control": "private, no-store" } });
     const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`, { headers: { Authorization: `Bearer ${auth.accessToken}` }, cache: "no-store" });
-    if (!response.ok) throw new Error("Could not read the food journal");
+    if (!response.ok) throw new Error(await googleDriveError(response, "Could not read the food journal"));
     const entries = await response.json();
     if (!Array.isArray(entries)) throw new Error("Food journal data is invalid");
     return NextResponse.json({ entries }, { headers: { "Cache-Control": "private, no-store" } });
@@ -54,13 +62,13 @@ export async function PUT(request: NextRequest) {
     let id = await getFileId(auth.accessToken);
     if (!id) {
       const created = await fetch("https://www.googleapis.com/drive/v3/files", { method: "POST", headers: { Authorization: `Bearer ${auth.accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify({ name: FILE_NAME, mimeType: "application/json", parents: ["appDataFolder"] }) });
-      if (!created.ok) throw new Error("Could not create private food journal storage");
+      if (!created.ok) throw new Error(await googleDriveError(created, "Could not create private food journal storage"));
       const metadata = await created.json();
       if (typeof metadata.id !== "string" || !metadata.id) throw new Error("Google Drive returned an invalid file ID");
       id = metadata.id as string;
     }
     const saved = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=media`, { method: "PATCH", headers: { Authorization: `Bearer ${auth.accessToken}`, "Content-Type": "application/json" }, body: JSON.stringify(entries) });
-    if (!saved.ok) throw new Error("Could not save the food journal");
+    if (!saved.ok) throw new Error(await googleDriveError(saved, "Could not save the food journal"));
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Food journal save failed" }, { status: 502 });
