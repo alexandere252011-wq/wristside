@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { appUrl, exchangeCode } from "@/lib/google-oauth";
+import { exchangeCode } from "@/lib/google-oauth";
 import { getSession } from "@/lib/session";
 
 export async function GET(req: NextRequest) {
