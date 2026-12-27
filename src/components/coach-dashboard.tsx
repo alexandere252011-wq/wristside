@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Brain, PaperPlaneRight, Plus, Check, Utensils, CalendarCheck, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, Brain, PaperPlaneRight, Plus, Check, Utensils, Trash } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { DashboardData } from "@/lib/types";
