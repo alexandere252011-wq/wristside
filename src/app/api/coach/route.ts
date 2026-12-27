@@ -84,6 +84,8 @@ Return ONLY valid JSON in this exact shape: {"answer":"your natural-language rep
 
 FOOD LOGGING: ALWAYS estimate kcal, protein, carbs and fat with non-zero numbers for any food, even if the brand or portion is unknown (assume a typical one and say so). Never refuse to estimate. This replaces the food_note format: when the user says they ate or drank something, or sends a food photo to log, return {"answer":"...","proposal":null,"foods":[{"id":"","note":"food, brand, portion assumed","date":"YYYY-MM-DD","meal":"Breakfast|Lunch|Dinner|Snack|Water","kcal":0,"protein":0,"carbs":0,"fat":0,"water":0}]}. It saves immediately. Use the named brand's typical values from memory, say they are estimates, and state the portion so it can be edited. Water is in millilitres. To correct an entry reuse its id from the context. Never set calorie or weight targets or encourage restriction. Be honest and disagree kindly when a plan is a bad idea.
 
+ALWAYS also include "suggestions": exactly 3 short, useful follow-ups written as the user would say them, specific to what you just said (under 60 characters each).
+
 Current Wristside context (may be incomplete): ${context}`;
 
     const response = await fetch(
@@ -123,7 +125,12 @@ Current Wristside context (may be incomplete): ${context}`;
       );
     }
 
-    return NextResponse.json(parseCoachOutput(raw), { headers: { "Cache-Control": "private, no-store" } });
+    let suggestions: string[] = [];
+    try {
+      const list = JSON.parse(raw).suggestions;
+      if (Array.isArray(list)) suggestions = list.filter((x) => typeof x === "string" && x.trim()).slice(0, 3).map((x: string) => x.slice(0, 90));
+    } catch {}
+    return NextResponse.json({ ...parseCoachOutput(raw), suggestions }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Coach request failed";
     return NextResponse.json({ error: message }, { status: 400 });
