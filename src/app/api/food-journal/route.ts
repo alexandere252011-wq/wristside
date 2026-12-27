@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ensureAccessToken } from "@/lib/google-oauth";
+import { ensureDriveAccessToken } from "@/lib/drive-oauth";
 import { getSession, isConfigured } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -19,8 +19,10 @@ type FoodNote = { id: string; date: string; meal: string; note: string; createdA
 async function authorizedSession() {
   if (!isConfigured()) return { error: NextResponse.json({ error: "not_signed_in" }, { status: 401 }) };
   const session = await getSession();
-  if (!session.refreshToken && !session.accessToken) return { error: NextResponse.json({ error: "not_signed_in" }, { status: 401 }) };
-  const accessToken = await ensureAccessToken(session);
+  if (!session.driveRefreshToken && !session.driveAccessToken) {
+    return { error: NextResponse.json({ error: "drive_not_connected" }, { status: 401 }) };
+  }
+  const accessToken = await ensureDriveAccessToken(session);
   await session.save();
   return { accessToken };
 }
