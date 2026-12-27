@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import AppNavigation from "./app-navigation";
 import { useEffect, useState } from "react";
 import { loadFood, localDay, saveFood, type Food } from "@/lib/food";
 
