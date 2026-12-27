@@ -162,7 +162,7 @@ export default function SchoolDashboard() {
     } catch {
       // Cloud sync remains the primary storage.
     }
-    if (taskSyncStatus === "offline" || snapshot === lastCloudTasks.current) return;
+    if (snapshot === lastCloudTasks.current) return;
     const timer = window.setTimeout(async () => {
       try {
         const response = await fetch("/api/school-tasks", {
