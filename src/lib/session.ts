@@ -34,9 +34,12 @@ export async function getSession() {
   return getIronSession<HealthSession>(await cookies(), sessionOptions());
 }
 
-/** Public showcase deployments: sample data only, sign-in disabled. */
+/** Public showcase mode applies only to the production deployment. Preview deployments remain usable for testing sign-in. */
 export function isDemoOnly() {
-  return process.env.DEMO_ONLY === "1" || process.env.DEMO_ONLY === "true";
+  return (
+    process.env.VERCEL_ENV === "production" &&
+    (process.env.DEMO_ONLY === "1" || process.env.DEMO_ONLY === "true")
+  );
 }
 
 export function isConfigured() {
