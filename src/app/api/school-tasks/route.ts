@@ -101,8 +101,14 @@ export async function PUT(request: NextRequest) {
       });
       if (!created.ok) throw new Error("Could not create private school checklist storage");
       const metadata = await created.json();
-      fileId = metadata.id;
+      const createdFileId: unknown = metadata.id;
+      if (typeof createdFileId !== "string" || !createdFileId) {
+        throw new Error("Google Drive returned an invalid school checklist file ID");
+      }
+      fileId = createdFileId;
     }
+    if (!fileId) throw new Error("School checklist file ID is missing");
+
     const uploaded = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media`, {
       method: "PATCH",
       headers: {
