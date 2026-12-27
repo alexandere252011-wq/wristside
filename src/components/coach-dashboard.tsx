@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowLeft, Brain, PaperPlaneRight, Plus, Check, ForkKnife, Trash } from "@phosphor-icons/react";
+import { ArrowLeft, Brain, PaperPlaneRight, Check } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { DashboardData } from "@/lib/types";
 import { loadFood, localDay, saveFood, type Food } from "@/lib/food";
 
@@ -29,17 +29,8 @@ export default function CoachDashboard() {
   const [error, setError] = useState("");
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [saving, setSaving] = useState(false);
-  const [food, setFood] = useState<FoodNote[]>([]);
-  const [foodNote, setFoodNote] = useState("");
-  const [foodMeal, setFoodMeal] = useState("Meal");
-  const [foodDate, setFoodDate] = useState(today());
-  const [foodStatus, setFoodStatus] = useState("Loading your private food journal…");
-
   useEffect(() => {
     setMessages(safeMessages(window.localStorage.getItem(CHAT_KEY)));
-    void fetch("/api/food-journal", { cache: "no-store" })
-      .then(async (r) => { const b = await r.json(); if (!r.ok) throw new Error(b.error || "Could not load food journal"); setFood(Array.isArray(b.entries) ? b.entries : []); setFoodStatus("Synced privately with your Google account"); })
-      .catch(() => setFoodStatus("Food journal is unavailable right now."));
   }, []);
 
   useEffect(() => {
@@ -96,7 +87,6 @@ export default function CoachDashboard() {
           else entries.push({ ...f, id: crypto.randomUUID(), createdAt: Date.now() });
         }
         await saveFood(entries);
-        setFood(entries);
         setMessages((current) => [...current, { role: "assistant" as const, content: "Saved to Nutrition: " + (body.foods as Food[]).map((f) => f.water ? `${f.water} mL water` : `${f.note} (about ${f.kcal} kcal, P ${f.protein} g, C ${f.carbs} g, F ${f.fat} g)`).join("; ") }].slice(-14));
       }
       if (!body.answer && !body.proposal && !body.foods?.length) setMessages((current) => [...current, { role: "assistant" as const, content: "I couldn't form a response that time. Try asking another way." }].slice(-14));
@@ -127,36 +117,12 @@ export default function CoachDashboard() {
         const entries = [...currentBody.entries, entry].slice(-200);
         const saved = await fetch("/api/food-journal", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries }) });
         if (!saved.ok) throw new Error("Could not save the food note");
-        setFood(entries);
         setMessages((current) => [...current, { role: "assistant" as const, content: "Saved that in your food journal." }].slice(-14));
       }
       setProposal(null);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save that change"); }
     finally { setSaving(false); }
   }
-
-  async function addFood(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!foodNote.trim()) return;
-    setSaving(true); setError("");
-    try {
-      const entry: FoodNote = { id: crypto.randomUUID(), date: foodDate, meal: foodMeal, note: foodNote.trim(), createdAt: Date.now() };
-      const entries = [...food, entry].slice(-200);
-      const response = await fetch("/api/food-journal", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries }) });
-      if (!response.ok) throw new Error("Could not save your food note");
-      setFood(entries); setFoodNote(""); setFoodStatus("Synced privately with your Google account");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not save food note"); }
-    finally { setSaving(false); }
-  }
-
-  async function deleteFood(id: string) {
-    const entries = food.filter((entry) => entry.id !== id);
-    const response = await fetch("/api/food-journal", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entries }) });
-    if (response.ok) setFood(entries);
-    else setError("Could not delete that food note");
-  }
-
-  const sortedFood = useMemo(() => [...food].sort((a, b) => b.createdAt - a.createdAt).slice(0, 12), [food]);
 
   return (
     <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-7 px-4 py-8 sm:px-6 md:py-12">
@@ -165,7 +131,7 @@ export default function CoachDashboard() {
         <Link href="/nutrition" className="ml-4 text-xs font-medium text-good">Open Nutrition</Link>
         <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase"><span className="text-good">Wristside</span> · LIFE OS COACH</p>
         <h1 className="text-3xl font-semibold tracking-tighter md:text-4xl">Your coach</h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-secondary">A real AI conversation connected to the information your dashboard can access. Ask about your routine, school workload, sleep, activity, training, or food journal.</p>
+        <p className="max-w-2xl text-sm leading-relaxed text-secondary">A real AI conversation connected to the information your dashboard can access. Ask about your routine, school workload, sleep, activity, training, or what you ate.</p>
       </header>
 
       <section className="card overflow-hidden">
@@ -180,18 +146,7 @@ export default function CoachDashboard() {
         <form onSubmit={send} className="flex items-end gap-2 border-t border-line p-3 sm:p-4"><textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} maxLength={3000} placeholder="Ask your coach anything…" className="min-h-12 flex-1 resize-y rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm outline-none placeholder:text-muted focus:border-good" /><button type="submit" disabled={!draft.trim() || sending} aria-label="Send message" className="grid size-12 shrink-0 place-items-center rounded-xl bg-ink text-ink-contrast disabled:opacity-40"><PaperPlaneRight size={19} /></button></form>
       </section>
 
-      <section className="card p-5 sm:p-7">
-        <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-zone/10 text-zone"><ForkKnife size={20} /></span><div><h2 className="font-semibold">Food journal</h2><p className="text-xs text-muted">Simple meal notes, synced privately across signed-in devices</p></div></div>
-        <form onSubmit={addFood} className="mt-5 grid gap-2 sm:grid-cols-[130px_150px_1fr_auto]">
-          <select value={foodMeal} onChange={(e) => setFoodMeal(e.target.value)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm"><option>Meal</option><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select>
-          <input type="date" value={foodDate} onChange={(e) => setFoodDate(e.target.value)} className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm" />
-          <input value={foodNote} onChange={(e) => setFoodNote(e.target.value)} maxLength={500} placeholder="What did you eat? Add a simple note…" className="min-w-0 rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm outline-none focus:border-zone" />
-          <button type="submit" disabled={!foodNote.trim() || saving} className="inline-flex items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-ink-contrast disabled:opacity-40"><Plus size={16} /> Save</button>
-        </form>
-        <p className="mt-2 text-[11px] text-muted">{foodStatus}. No calorie or macro targets are used.</p>
-        {sortedFood.length > 0 && <div className="mt-5 divide-y divide-line">{sortedFood.map((entry) => <div key={entry.id} className="flex items-start gap-3 py-3"><div className="min-w-0 flex-1"><p className="text-xs text-muted">{entry.meal} · {entry.date}</p><p className="mt-1 text-sm">{entry.note}</p></div><button type="button" onClick={() => void deleteFood(entry.id)} aria-label="Delete food journal entry" className="grid size-8 place-items-center rounded-lg text-muted hover:bg-bad/10 hover:text-bad"><Trash size={15} /></button></div>)}</div>}
-      </section>
-      <p className="text-xs leading-relaxed text-muted">Your chat history stays in this browser. The coach receives the latest health, Studyo, task and food-journal information when you send a message. It cannot edit Studyo’s original feed; approved personal tasks and food notes are saved to your private Google account storage.</p>
+      <p className="text-xs leading-relaxed text-muted">Your chat history stays in this browser. The coach receives the latest health, Studyo, task and nutrition information when you send a message. It cannot edit Studyo’s original feed; approved personal tasks and meals are saved to your private Google account storage.</p>
     </main>
   );
 }
